@@ -1,0 +1,334 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { useAuth } from '../context/AuthContext';
+import { AlertCircleIcon, LeafIcon, StoreIcon, UserIcon } from '../components/Icons';
+import PasswordField from '../components/PasswordField';
+import type { UserRole } from '../types';
+
+export default function Registro() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
+  const [role, setRole] = useState<UserRole>('cliente');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+
+  // Campos específicos de vendedor
+  const [businessName, setBusinessName] = useState('');
+  const [producerType, setProducerType] = useState('Artesano');
+  const [community, setCommunity] = useState('Maravatío Centro');
+  const [description, setDescription] = useState('');
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
+
+  const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!profilePhoto) {
+      setProfilePhotoPreview('');
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(profilePhoto);
+    setProfilePhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [profilePhoto]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || !password.trim()) {
+      setError('Por favor completa todos los campos requeridos.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    const res = await register({
+      name,
+      email,
+      password,
+      role,
+      phone,
+      businessName: role === 'vendedor' ? businessName || name : undefined,
+      producerType: role === 'vendedor' ? producerType : undefined,
+      community: role === 'vendedor' ? community : undefined,
+      description: role === 'vendedor' ? description : undefined,
+      profilePhoto: role === 'vendedor' ? profilePhoto || undefined : undefined,
+    });
+
+    setLoading(false);
+
+    if (res.confirmationRequired) {
+      setSuccessMessage(res.message || 'Revisa tu correo para confirmar el registro.');
+      return;
+    }
+
+    if (!res.success) {
+      setError(res.message || 'Error al registrar la cuenta.');
+      return;
+    }
+
+    if (role === 'vendedor') {
+      navigate('/vendedor/productos');
+    } else {
+      navigate('/catalogo');
+    }
+  }
+
+  return (
+    <div className="min-h-[85vh] flex items-center justify-center py-12 px-4 bg-[#FAF6F0]">
+      <div className="w-full max-w-xl bg-white border border-[#D8CCBC] rounded-2xl p-8 shadow-sm">
+        <div className="text-center mb-8">
+          <LeafIcon className="w-10 h-10 text-[#6B3F1F] mx-auto mb-2" />
+          <h1 className="font-display text-2xl font-bold text-[#2D1F12]">Crear Cuenta</h1>
+          <p className="text-[#7A6050] text-sm mt-1">
+            Elige tu tipo de perfil para comenzar en Origen Vivo
+          </p>
+        </div>
+
+        {/* Selector de Rol */}
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          <button
+            type="button"
+            onClick={() => setRole('cliente')}
+            className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between ${
+              role === 'cliente'
+                ? 'border-[#C45E1A] bg-amber-50/50 ring-2 ring-[#C45E1A]'
+                : 'border-[#D8CCBC] hover:border-[#C45E1A]/60'
+            }`}
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#E8DDD0] flex items-center justify-center text-[#6B3F1F] mb-2">
+              <UserIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm text-[#2D1F12]">Comprador / Cliente</p>
+              <p className="text-xs text-[#7A6050] mt-0.5">Explora y agrega productos a tu carrito</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRole('vendedor')}
+            className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between ${
+              role === 'vendedor'
+                ? 'border-[#C45E1A] bg-amber-50/50 ring-2 ring-[#C45E1A]'
+                : 'border-[#D8CCBC] hover:border-[#C45E1A]/60'
+            }`}
+          >
+            <div className="w-8 h-8 rounded-lg bg-[#E8DDD0] flex items-center justify-center text-[#6B3F1F] mb-2">
+              <StoreIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm text-[#2D1F12]">Productor / Vendedor</p>
+              <p className="text-xs text-[#7A6050] mt-0.5">Publica y administra tus productos</p>
+            </div>
+          </button>
+        </div>
+
+        {role === 'vendedor' && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs p-3.5 rounded-xl mb-6 leading-relaxed">
+            <span className="font-semibold">Nota de aprobación:</span> Como productor, tu solicitud será enviada al panel del administrador para su validación. Una vez aprobada tu cuenta, tus productos aparecerán en el catálogo público.
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm p-3.5 rounded-xl mb-5 flex items-center gap-2">
+            <AlertCircleIcon className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {successMessage && (
+          <div className="bg-green-50 border border-green-200 text-green-800 text-sm p-3.5 rounded-xl mb-5">
+            {successMessage}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                Tu nombre completo *
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="ej. María González"
+                className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                Teléfono de contacto
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="+52 443..."
+                className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+              />
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                Correo electrónico *
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="tu@correo.com"
+                className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+              />
+            </div>
+            <PasswordField
+              label="Contraseña *"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Al menos 6 caracteres"
+            />
+          </div>
+
+          {/* Campos específicos de vendedor */}
+          {role === 'vendedor' && (
+            <div className="pt-3 border-t border-[#F0E9DF] space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                    Nombre del taller o marca
+                  </label>
+                  <input
+                    type="text"
+                    value={businessName}
+                    onChange={e => setBusinessName(e.target.value)}
+                    placeholder="ej. Taller Textil Maravatío"
+                    className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                    Oficio o tipo de productor
+                  </label>
+                  <select
+                    value={producerType}
+                    onChange={e => setProducerType(e.target.value)}
+                    className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                  >
+                    <option value="Artesana / Artesano">Artesana / Artesano</option>
+                    <option value="Agricultor / Campesino">Agricultor / Campesino</option>
+                    <option value="Productor de Alimentos">Productor de Alimentos</option>
+                    <option value="Alfarero">Alfarero</option>
+                    <option value="Otro productor local">Otro productor local</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  Comunidad o Localidad en Maravatío
+                </label>
+                <input
+                  type="text"
+                  value={community}
+                  onChange={e => setCommunity(e.target.value)}
+                  placeholder="ej. San Jerónimo, El Malpaís, Maravatío Centro"
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  Breve descripción de tus productos o trayectoria
+                </label>
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="Cuéntanos un poco sobre cómo elaboras tus productos tradicionales..."
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  Foto de perfil (opcional)
+                </label>
+                <p className="text-xs text-[#7A6050] mb-2">
+                  Si no agregas una foto, tu perfil se mostrará sin imagen.
+                </p>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={event => {
+                    const file = event.target.files?.[0] || null;
+                    if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                      setError('Formato no compatible. Usa una imagen JPG, PNG o WebP.');
+                      event.target.value = '';
+                      return;
+                    }
+                    if (file && file.size > 5 * 1024 * 1024) {
+                      setError('La foto debe pesar menos de 5 MB.');
+                      event.target.value = '';
+                      return;
+                    }
+                    setError('');
+                    setProfilePhoto(file);
+                  }}
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-sm text-[#4A3020] file:mr-3 file:border-0 file:bg-[#E8DDD0] file:px-3 file:py-1.5 file:rounded-md file:font-semibold"
+                />
+                {profilePhotoPreview && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <img
+                      src={profilePhotoPreview}
+                      alt="Vista previa de la foto de perfil"
+                      className="w-16 h-16 rounded-full object-cover border-2 border-[#E8DDD0]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProfilePhoto(null)}
+                      className="text-sm text-red-700 font-semibold hover:underline"
+                    >
+                      Quitar foto
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-[#C45E1A] text-white py-3.5 rounded-xl font-bold hover:bg-[#A34D12] transition-colors mt-4 disabled:opacity-50"
+          >
+            {loading
+              ? 'Creando cuenta...'
+              : role === 'vendedor'
+              ? 'Enviar solicitud de productor'
+              : 'Registrarme como cliente'}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-[#7A6050]">
+          ¿Ya tienes una cuenta registrada?{' '}
+          <Link to="/login" className="text-[#C45E1A] font-semibold hover:underline">
+            Inicia sesión aquí
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

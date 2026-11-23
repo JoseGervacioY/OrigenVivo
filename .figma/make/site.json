@@ -1,0 +1,10 @@
+{
+  "description": "This web application connects users with local events and activities, enhancing social engagement and community participation for a vibrant lifestyle.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
