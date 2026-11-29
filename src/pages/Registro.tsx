@@ -17,8 +17,8 @@ export default function Registro() {
 
   // Campos específicos de vendedor
   const [businessName, setBusinessName] = useState('');
-  const [producerType, setProducerType] = useState('Artesano');
-  const [community, setCommunity] = useState('Maravatío Centro');
+  const [producerType, setProducerType] = useState('');
+  const [community, setCommunity] = useState('');
   const [description, setDescription] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
@@ -40,8 +40,20 @@ export default function Registro() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !password.trim()) {
-      setError('Por favor completa todos los campos requeridos.');
+    if (
+      !name.trim() ||
+      !email.trim() ||
+      !password.trim() ||
+      password.length < 6 ||
+      !phone.trim() ||
+      (role === 'vendedor' &&
+        (!businessName.trim() ||
+          !producerType ||
+          !community.trim() ||
+          !description.trim() ||
+          !profilePhoto))
+    ) {
+      setError('Completa todos los campos obligatorios para crear tu cuenta.');
       return;
     }
 
@@ -54,7 +66,7 @@ export default function Registro() {
       password,
       role,
       phone,
-      businessName: role === 'vendedor' ? businessName || name : undefined,
+      businessName: role === 'vendedor' ? businessName : undefined,
       producerType: role === 'vendedor' ? producerType : undefined,
       community: role === 'vendedor' ? community : undefined,
       description: role === 'vendedor' ? description : undefined,
@@ -165,10 +177,11 @@ export default function Registro() {
             </div>
             <div>
               <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                Teléfono de contacto
+                Teléfono de contacto *
               </label>
               <input
                 type="tel"
+                required
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
                 placeholder="+52 443..."
@@ -208,10 +221,11 @@ export default function Registro() {
               <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                    Nombre del taller o marca
+                    Nombre del taller o marca *
                   </label>
                   <input
                     type="text"
+                    required
                     value={businessName}
                     onChange={e => setBusinessName(e.target.value)}
                     placeholder="ej. Taller Textil Maravatío"
@@ -220,13 +234,15 @@ export default function Registro() {
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                    Oficio o tipo de productor
+                    Oficio o tipo de productor *
                   </label>
                   <select
+                    required
                     value={producerType}
                     onChange={e => setProducerType(e.target.value)}
                     className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
                   >
+                    <option value="">Selecciona tu oficio</option>
                     <option value="Artesana / Artesano">Artesana / Artesano</option>
                     <option value="Agricultor / Campesino">Agricultor / Campesino</option>
                     <option value="Productor de Alimentos">Productor de Alimentos</option>
@@ -238,10 +254,11 @@ export default function Registro() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Comunidad o Localidad en Maravatío
+                  Comunidad o Localidad en Maravatío *
                 </label>
                 <input
                   type="text"
+                  required
                   value={community}
                   onChange={e => setCommunity(e.target.value)}
                   placeholder="ej. San Jerónimo, El Malpaís, Maravatío Centro"
@@ -251,10 +268,11 @@ export default function Registro() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Breve descripción de tus productos o trayectoria
+                  Breve descripción de tus productos o trayectoria *
                 </label>
                 <textarea
                   rows={3}
+                  required
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="Cuéntanos un poco sobre cómo elaboras tus productos tradicionales..."
@@ -264,14 +282,15 @@ export default function Registro() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Foto de perfil (opcional)
+                  Foto de perfil *
                 </label>
                 <p className="text-xs text-[#7A6050] mb-2">
-                  Si no agregas una foto, tu perfil se mostrará sin imagen.
+                  JPG, PNG o WebP (máximo 5 MB).
                 </p>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
+                  required
                   onChange={event => {
                     const file = event.target.files?.[0] || null;
                     if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {

@@ -6,9 +6,9 @@ import { SupabaseService } from '../services/supabaseService';
 interface RegisterData {
   name: string;
   email: string;
-  password?: string;
+  password: string;
   role: UserRole;
-  phone?: string;
+  phone: string;
   businessName?: string;
   producerType?: string;
   community?: string;
@@ -277,6 +277,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     user?: User;
     confirmationRequired?: boolean;
   }> => {
+    if (
+      !data.name.trim() ||
+      !data.email.trim() ||
+      !data.password.trim() ||
+      data.password.length < 6 ||
+      !data.phone.trim()
+    ) {
+      return {
+        success: false,
+        message: 'Nombre, correo, contraseña y teléfono son obligatorios. La contraseña debe tener al menos 6 caracteres.',
+      };
+    }
+
+    if (
+      data.role === 'vendedor' &&
+      (!data.businessName?.trim() ||
+        !data.producerType?.trim() ||
+        !data.community?.trim() ||
+        !data.description?.trim() ||
+        !data.profilePhoto)
+    ) {
+      return {
+        success: false,
+        message: 'Para registrar un perfil de vendedor, completa todos sus datos y adjunta una foto.',
+      };
+    }
+
     const cleanEmail = data.email.trim().toLowerCase();
 
     // Registro con Supabase
@@ -284,7 +311,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const { data: authData, error: authError } = await supabase.auth.signUp({
           email: cleanEmail,
-          password: data.password || '123456',
+          password: data.password,
           options: {
             data: {
               name: data.name.trim(),
@@ -381,9 +408,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setUsers(prev => [...prev, newUser]);
-    if (data.password) {
-      setPasswords(prev => ({ ...prev, [cleanEmail]: data.password! }));
-    }
+    setPasswords(prev => ({ ...prev, [cleanEmail]: data.password }));
     setUser(newUser);
     return { success: true, user: newUser };
   };

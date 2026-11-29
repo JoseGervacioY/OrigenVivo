@@ -12,7 +12,7 @@ interface StoreContextType {
   pendingVendors: User[];
   approvedVendors: User[];
   publicProducts: Product[];
-  addProduct: (product: Omit<Product, 'id'>, imageFile?: File) => Promise<Product>;
+  addProduct: (product: Omit<Product, 'id'>, imageFile: File) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>, imageFile?: File) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   uploadProductImage: (file: File) => Promise<string | null>;
@@ -96,26 +96,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return await SupabaseService.uploadProductImage(file, user.id);
   };
 
-  const addProduct = async (data: Omit<Product, 'id'>, imageFile?: File): Promise<Product> => {
-    let finalImageUrl = data.image;
+  const addProduct = async (data: Omit<Product, 'id'>, imageFile: File): Promise<Product> => {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado; no se puede guardar la fotografía del producto.');
+    }
+    if (!user) {
+      throw new Error('Debes iniciar sesión para registrar un producto.');
+    }
 
-    // Subir imagen a Supabase Storage si se proporcionó un archivo
-    if (imageFile && user) {
-      const uploadedUrl = await SupabaseService.uploadProductImage(imageFile, user.id);
-      if (uploadedUrl) {
-        finalImageUrl = uploadedUrl;
-      }
+    const uploadedUrl = await SupabaseService.uploadProductImage(imageFile, user.id);
+    if (!uploadedUrl) {
+      throw new Error('No se pudo subir la fotografía. Verifica tu conexión e inténtalo de nuevo.');
     }
 
     const payload = {
       ...data,
-      image: finalImageUrl,
+      image: uploadedUrl,
     };
 
-    let createdProduct: Product | null = null;
-    if (isSupabaseConfigured && user) {
-      createdProduct = await SupabaseService.createProduct(payload, user.id);
-    }
+    const createdProduct = await SupabaseService.createProduct(payload, user.id);
 
     const newProduct: Product = createdProduct || {
       ...payload,

@@ -5,6 +5,28 @@ import type { Product } from '../../types';
 import { AlertTriangleIcon, LocationIcon, PackageIcon, PlusIcon } from '../../components/Icons';
 import { getImageUrl } from '../../utils/imageUrl';
 
+type ProductForm = {
+  name: string;
+  categoryId: string;
+  price: string;
+  description: string;
+  location: string;
+  image: string;
+  available: '' | 'true' | 'false';
+};
+
+function createEmptyForm(): ProductForm {
+  return {
+    name: '',
+    categoryId: '',
+    price: '',
+    description: '',
+    location: '',
+    image: '',
+    available: '',
+  };
+}
+
 export default function MisProductos() {
   const { user } = useAuth();
   const { products, categories, addProduct, updateProduct, deleteProduct, getCategory } = useStore();
@@ -18,16 +40,9 @@ export default function MisProductos() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState('');
 
-  const [form, setForm] = useState({
-    name: '',
-    categoryId: categories[0]?.id || 'artesanias',
-    price: '',
-    description: '',
-    location: user?.community || 'Maravatío, Michoacán',
-    image: '',
-    available: true,
-  });
+  const [form, setForm] = useState<ProductForm>(createEmptyForm);
 
   function startEdit(product: Product) {
     setForm({
@@ -37,28 +52,52 @@ export default function MisProductos() {
       description: product.description,
       location: product.location,
       image: product.image,
-      available: product.available,
+      available: product.available ? 'true' : 'false',
     });
     setImageFile(null);
     setImagePreview(product.image ? getImageUrl(product.image, 400, 240) : null);
+    setFormError('');
     setEditingId(product.id);
     setShowModal(true);
   }
 
   function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const objectUrl = URL.createObjectURL(file);
-      setImagePreview(objectUrl);
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFormError('La fotografía debe estar en formato JPG, PNG o WebP.');
+      e.target.value = '';
+      return;
     }
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setFormError('');
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim() || isSaving) return;
+    if (isSaving) return;
+
+    const price = Number(form.price);
+    if (
+      !form.name.trim() ||
+      !form.categoryId ||
+      !form.price.trim() ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !form.location.trim() ||
+      !form.description.trim() ||
+      !form.available ||
+      (!editingId && !imageFile)
+    ) {
+      setFormError('Completa todos los campos y selecciona una fotografía para registrar el producto.');
+      return;
+    }
 
     setIsSaving(true);
+    setFormError('');
     try {
       if (editingId) {
         await updateProduct(
@@ -66,27 +105,30 @@ export default function MisProductos() {
           {
             name: form.name.trim(),
             categoryId: form.categoryId,
-            price: form.price ? Number(form.price) : null,
+            price,
             description: form.description.trim(),
             location: form.location.trim(),
             image: form.image.trim(),
-            available: form.available,
+            available: form.available === 'true',
           },
           imageFile || undefined
         );
       } else {
+        if (!imageFile) {
+          throw new Error('Selecciona una fotografía para el producto.');
+        }
         await addProduct(
           {
             name: form.name.trim(),
             producerId: user?.id || 'vendedor_actual',
             categoryId: form.categoryId,
-            price: form.price ? Number(form.price) : null,
+            price,
             description: form.description.trim(),
-            image: form.image.trim() || 'photo-1558618666-fcd25c85cd64',
-            location: form.location.trim() || user?.community || 'Maravatío, Michoacán',
-            available: form.available,
+            image: '',
+            location: form.location.trim(),
+            available: form.available === 'true',
           },
-          imageFile || undefined
+          imageFile
         );
       }
 
@@ -94,17 +136,10 @@ export default function MisProductos() {
       setEditingId(null);
       setImageFile(null);
       setImagePreview(null);
-      setForm({
-        name: '',
-        categoryId: categories[0]?.id || 'artesanias',
-        price: '',
-        description: '',
-        location: user?.community || 'Maravatío, Michoacán',
-        image: '',
-        available: true,
-      });
+      setForm(createEmptyForm());
     } catch (err) {
       console.error('Error al guardar producto:', err);
+      setFormError(err instanceof Error ? err.message : 'No se pudo guardar el producto.');
     } finally {
       setIsSaving(false);
     }
@@ -122,17 +157,10 @@ export default function MisProductos() {
 
         <button
           onClick={() => {
-            setForm({
-              name: '',
-              categoryId: categories[0]?.id || 'artesanias',
-              price: '',
-              description: '',
-              location: user?.community || 'Maravatío, Michoacán',
-              image: '',
-              available: true,
-            });
+            setForm(createEmptyForm());
             setImageFile(null);
             setImagePreview(null);
+            setFormError('');
             setEditingId(null);
             setShowModal(true);
           }}
@@ -157,9 +185,11 @@ export default function MisProductos() {
           </p>
           <button
             onClick={() => {
+              setForm(createEmptyForm());
               setEditingId(null);
               setImageFile(null);
               setImagePreview(null);
+              setFormError('');
               setShowModal(true);
             }}
             className="bg-[#C45E1A] text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-[#A34D12] transition-colors inline-flex items-center gap-2 cursor-pointer"
@@ -247,6 +277,11 @@ export default function MisProductos() {
             </p>
 
             <form onSubmit={handleSave} className="space-y-4">
+              {formError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {formError}
+                </p>
+              )}
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
                   Nombre del producto *
@@ -264,7 +299,7 @@ export default function MisProductos() {
               {/* Subida de Imagen a Supabase Storage */}
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Fotografía del producto
+                  Fotografía del producto *
                 </label>
                 <div className="flex items-center gap-4">
                   {imagePreview && (
@@ -283,9 +318,10 @@ export default function MisProductos() {
                     </span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      required={!editingId && !imageFile}
                       onChange={handleImageChange}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
                 </div>
@@ -294,13 +330,15 @@ export default function MisProductos() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                    Categoría
+                    Categoría *
                   </label>
                   <select
+                    required
                     value={form.categoryId}
                     onChange={e => setForm({ ...form, categoryId: e.target.value })}
                     className="w-full border border-[#D8CCBC] rounded-lg px-3 py-2 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
                   >
+                    <option value="">Selecciona una categoría</option>
                     {categories.map(c => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
@@ -309,10 +347,13 @@ export default function MisProductos() {
 
                 <div>
                   <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                    Precio ($ MXN)
+                    Precio ($ MXN) *
                   </label>
                   <input
                     type="number"
+                    required
+                    min="0.01"
+                    step="0.01"
                     value={form.price}
                     onChange={e => setForm({ ...form, price: e.target.value })}
                     placeholder="ej. 250"
@@ -323,10 +364,11 @@ export default function MisProductos() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Ubicación / Comunidad
+                  Ubicación / Comunidad *
                 </label>
                 <input
                   type="text"
+                  required
                   value={form.location}
                   onChange={e => setForm({ ...form, location: e.target.value })}
                   placeholder="ej. San Jerónimo, Maravatío"
@@ -336,10 +378,11 @@ export default function MisProductos() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                  Descripción
+                  Descripción *
                 </label>
                 <textarea
                   rows={3}
+                  required
                   value={form.description}
                   onChange={e => setForm({ ...form, description: e.target.value })}
                   placeholder="Describe cómo se elabora, materiales, origen tradicional..."
@@ -347,17 +390,26 @@ export default function MisProductos() {
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="avail_vendor"
-                  checked={form.available}
-                  onChange={e => setForm({ ...form, available: e.target.checked })}
-                  className="accent-[#C45E1A] w-4 h-4 rounded cursor-pointer"
-                />
-                <label htmlFor="avail_vendor" className="text-sm font-medium text-[#2D1F12] cursor-pointer">
-                  Disponible para compra y entrega inmediata
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  Disponibilidad *
                 </label>
+                <select
+                  required
+                  value={form.available}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setForm({
+                      ...form,
+                      available: value === 'true' || value === 'false' ? value : '',
+                    });
+                  }}
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3 py-2 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                >
+                  <option value="">Selecciona la disponibilidad</option>
+                  <option value="true">Disponible para compra y entrega inmediata</option>
+                  <option value="false">Agotado</option>
+                </select>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#F0E9DF]">
