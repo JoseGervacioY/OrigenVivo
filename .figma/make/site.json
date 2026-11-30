@@ -1,5 +1,6 @@
 {
-  "description": "This web application connects users with local events and activities, enhancing social engagement and community participation for a vibrant lifestyle.",
+  "title": "Origen Vivo",
+  "description": "Conecta con productores locales de Maravatío y descubre productos artesanales, alimentos y tradiciones de la región.",
   "robots": {
     "index": false
   },
