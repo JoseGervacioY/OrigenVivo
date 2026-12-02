@@ -27,6 +27,7 @@ export interface DatabaseProduct {
   image_url?: string | null;
   location: string;
   available: boolean;
+  stock?: number | null;
   status: 'activo' | 'inactivo';
   created_at: string;
   updated_at: string;
@@ -87,6 +88,7 @@ export function mapDbProductToProduct(p: DatabaseProduct): Product {
     image: p.image_url || '',
     location: p.location || 'Maravatío, Michoacán',
     available: p.available,
+    stock: p.stock ?? (p.available ? 1 : 0),
     status: p.status,
   };
 }
@@ -212,28 +214,42 @@ export const SupabaseService = {
   // ==========================================
   // STORAGE (SUBIDA DE IMÁGENES)
   // ==========================================
-  async uploadProductImage(file: File, userId: string): Promise<string | null> {
-    if (!isSupabaseConfigured) return null;
-    try {
-      const fileExt = file.name.split('.').pop() || 'jpg';
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const filePath = `${userId}/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('productos')
-        .upload(filePath, file, { cacheControl: '3600', upsert: false });
-
-      if (uploadError) {
-        console.error('Error al subir imagen a Supabase Storage:', uploadError);
-        return null;
-      }
-
-      const { data } = supabase.storage.from('productos').getPublicUrl(filePath);
-      return data.publicUrl;
-    } catch (err) {
-      console.error('Excepción al subir imagen:', err);
-      return null;
+  async uploadProductImage(file: File, userId: string): Promise<string> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para subir fotografías de productos.');
     }
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      throw new Error(`No se pudo verificar la sesión de Supabase: ${sessionError.message}`);
+    }
+    if (!sessionData.session) {
+      throw new Error('No hay una sesión autenticada de Supabase. Inicia sesión con una cuenta de vendedor aprobada para subir fotografías.');
+    }
+    if (sessionData.session.user.id !== userId) {
+      throw new Error('La sesión autenticada de Supabase no corresponde a esta cuenta. Cierra sesión e inicia nuevamente con el vendedor.');
+    }
+
+    const fileExt = file.name.split('.').pop() || 'jpg';
+    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
+    const filePath = `${userId}/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('productos')
+      .upload(filePath, file, { cacheControl: '3600', upsert: false });
+
+    if (uploadError) {
+      console.error('Error al subir imagen a Supabase Storage:', uploadError);
+      if (uploadError.message.toLowerCase().includes('row-level security')) {
+        throw new Error(
+          'Supabase bloqueó la fotografía por sus políticas de seguridad. Verifica que el vendedor esté aprobado y que el bucket "productos" tenga activa la política de carga para su propia carpeta.'
+        );
+      }
+      throw new Error(`Supabase Storage rechazó la fotografía: ${uploadError.message}`);
+    }
+
+    const { data } = supabase.storage.from('productos').getPublicUrl(filePath);
+    return data.publicUrl;
   },
 
   async uploadProfileImage(file: File, userId: string): Promise<string> {

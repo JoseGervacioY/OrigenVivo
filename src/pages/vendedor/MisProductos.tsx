@@ -13,6 +13,7 @@ type ProductForm = {
   location: string;
   image: string;
   available: '' | 'true' | 'false';
+  stock: string;
 };
 
 function createEmptyForm(): ProductForm {
@@ -24,6 +25,7 @@ function createEmptyForm(): ProductForm {
     location: '',
     image: '',
     available: '',
+    stock: '1',
   };
 }
 
@@ -51,11 +53,12 @@ export default function MisProductos() {
       price: product.price?.toString() ?? '',
       description: product.description,
       location: product.location,
-      image: product.image,
+      image: product.image || '',
       available: product.available ? 'true' : 'false',
+      stock: String(product.stock),
     });
     setImageFile(null);
-    setImagePreview(product.image ? getImageUrl(product.image, 400, 240) : null);
+    setImagePreview(product.image?.trim() ? getImageUrl(product.image, 400, 240) : null);
     setFormError('');
     setEditingId(product.id);
     setShowModal(true);
@@ -81,6 +84,8 @@ export default function MisProductos() {
     if (isSaving) return;
 
     const price = Number(form.price);
+    const stock = Number(form.stock);
+    const hasImage = Boolean(imageFile || form.image.trim());
     if (
       !form.name.trim() ||
       !form.categoryId ||
@@ -90,9 +95,11 @@ export default function MisProductos() {
       !form.location.trim() ||
       !form.description.trim() ||
       !form.available ||
-      (!editingId && !imageFile)
+      !Number.isInteger(stock) ||
+      stock < 0 ||
+      !hasImage
     ) {
-      setFormError('Completa todos los campos y selecciona una fotografía para registrar el producto.');
+      setFormError('Completa todos los campos obligatorios y selecciona una fotografía del producto.');
       return;
     }
 
@@ -109,7 +116,8 @@ export default function MisProductos() {
             description: form.description.trim(),
             location: form.location.trim(),
             image: form.image.trim(),
-            available: form.available === 'true',
+            available: form.available === 'true' && stock > 0,
+            stock,
           },
           imageFile || undefined
         );
@@ -126,7 +134,8 @@ export default function MisProductos() {
             description: form.description.trim(),
             image: '',
             location: form.location.trim(),
-            available: form.available === 'true',
+            available: form.available === 'true' && stock > 0,
+            stock,
           },
           imageFile
         );
@@ -209,11 +218,13 @@ export default function MisProductos() {
               >
                 <div>
                   <div className="relative h-44 bg-[#E8DDD0]">
-                    <img
-                      src={getImageUrl(product.image, 400, 240)}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
+                    {product.image?.trim() && (
+                      <img
+                        src={getImageUrl(product.image, 400, 240)}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                     <span className="absolute top-2.5 right-2.5 bg-white/95 text-xs px-2.5 py-1 rounded-full font-medium shadow-sm text-[#4A3020]">
                       {category?.name || 'General'}
                     </span>
@@ -225,6 +236,9 @@ export default function MisProductos() {
                       }`}
                     >
                       {product.available ? 'Disponible' : 'Agotado'}
+                    </span>
+                    <span className="absolute bottom-2.5 right-2.5 bg-white/95 text-[11px] px-2.5 py-1 rounded-full font-medium shadow-sm text-[#4A3020]">
+                      Stock: {product.stock}
                     </span>
                   </div>
 
@@ -319,7 +333,7 @@ export default function MisProductos() {
                     <input
                       type="file"
                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                      required={!editingId && !imageFile}
+                      required={!imageFile && !form.image.trim()}
                       onChange={handleImageChange}
                       className="sr-only"
                     />
@@ -360,6 +374,24 @@ export default function MisProductos() {
                     className="w-full border border-[#D8CCBC] rounded-lg px-3 py-2 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  Unidades disponibles *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="1"
+                  value={form.stock}
+                  onChange={e => setForm({ ...form, stock: e.target.value })}
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3 py-2 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                />
+                <p className="text-[11px] text-[#7A6050] mt-1">
+                  Las compras simuladas descontarán estas unidades del inventario local.
+                </p>
               </div>
 
               <div>

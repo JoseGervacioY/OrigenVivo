@@ -4,11 +4,16 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { CartIcon, CheckCircleIcon, LocationIcon, MinusIcon, PlusIcon, TrashIcon } from '../components/Icons';
 import { getImageUrl } from '../utils/imageUrl';
-import { SupabaseService } from '../services/supabaseService';
+import { useStore } from '../context/StoreContext';
 
 export default function Carrito() {
-  const { items, removeFromCart, updateQuantity, clearCart, totalPrice, totalCount } = useCart();
+  const { items, removeFromCart, updateQuantity, clearCart, totalCount } = useCart();
   const { user } = useAuth();
+  const { getProduct, placeSimulatedOrder } = useStore();
+  const totalPrice = items.reduce((total, { product, quantity }) => {
+    const currentProduct = getProduct(product.id) || product;
+    return total + (currentProduct.price || 0) * quantity;
+  }, 0);
   const [orderSent, setOrderSent] = useState(false);
   const [checkoutNote, setCheckoutNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,22 +58,7 @@ export default function Carrito() {
     setCheckoutError('');
 
     try {
-      const orderItems = items.map(({ product, quantity }) => ({
-        productId: product.id,
-        quantity,
-        unitPrice: product.price ?? 0,
-      }));
-
-      const order = await SupabaseService.createOrder(
-        user.id,
-        orderItems,
-        checkoutNote
-      );
-
-      if (!order) {
-        throw new Error('No se pudo registrar el pedido en la base de datos.');
-      }
-
+      placeSimulatedOrder(user, items, checkoutNote);
       setOrderSent(true);
       clearCart();
     } catch (error) {
@@ -89,10 +79,10 @@ export default function Carrito() {
           <CheckCircleIcon className="w-10 h-10" />
         </div>
         <h1 className="font-display text-3xl font-bold text-[#2D1F12] mb-3">
-          ¡Pedido registrado con éxito!
+          ¡Compra simulada registrada!
         </h1>
         <p className="text-[#7A6050] text-base leading-relaxed mb-8">
-          Gracias por apoyar a los artesanos y agricultores de Maravatío. Tu solicitud de compra ha sido registrada para coordinar la entrega o recolección directa.
+          El pago se simuló correctamente y el importe quedó acreditado en la cuenta simulada de cada productor. Ya recibieron el aviso para preparar y simular el envío.
         </p>
         <div className="flex justify-center gap-4">
           <Link
@@ -154,18 +144,21 @@ export default function Carrito() {
           {/* Lista de productos */}
           <div className="lg:col-span-2 space-y-4">
             {items.map(({ product, quantity }) => {
-              const itemTotal = (product.price || 0) * quantity;
+              const currentProduct = getProduct(product.id) || product;
+              const itemTotal = (currentProduct.price || 0) * quantity;
               return (
                 <div
                   key={product.id}
                   className="bg-white border border-[#D8CCBC] rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4 justify-between shadow-sm"
                 >
                   <div className="flex items-center gap-4 w-full sm:w-auto">
-                    <img
-                      src={getImageUrl(product.image, 120, 120)}
-                      alt={product.name}
-                      className="w-20 h-20 rounded-lg object-cover bg-[#E8DDD0] flex-shrink-0"
-                    />
+                    {currentProduct.image?.trim() && (
+                      <img
+                        src={getImageUrl(currentProduct.image, 120, 120)}
+                        alt={product.name}
+                        className="w-20 h-20 rounded-lg object-cover bg-[#E8DDD0] flex-shrink-0"
+                      />
+                    )}
                     <div>
                       <Link
                         to={`/producto/${product.id}`}
@@ -178,7 +171,10 @@ export default function Carrito() {
                         <span>{product.location}</span>
                       </p>
                       <p className="font-semibold text-[#6B3F1F] text-sm mt-1">
-                        {product.price ? `$${product.price} MXN` : 'Precio a acordar'}
+                        {currentProduct.price ? `$${currentProduct.price} MXN` : 'Precio a acordar'}
+                      </p>
+                      <p className="text-xs text-[#7A6050] mt-1">
+                        Existencias: {currentProduct.stock}
                       </p>
                     </div>
                   </div>
@@ -198,6 +194,7 @@ export default function Carrito() {
                       </span>
                       <button
                         onClick={() => updateQuantity(product.id, quantity + 1)}
+                        disabled={quantity >= currentProduct.stock}
                         className="p-2 hover:bg-[#E8DDD0] text-[#4A3020] transition-colors"
                         aria-label="Aumentar cantidad"
                       >
@@ -229,7 +226,7 @@ export default function Carrito() {
           {/* Resumen del pedido */}
           <div className="bg-white border border-[#D8CCBC] rounded-2xl p-6 shadow-sm">
             <h2 className="font-display text-xl font-bold text-[#2D1F12] mb-4 pb-3 border-b border-[#F0E9DF]">
-              Resumen del Pedido
+              Resumen de compra simulada
             </h2>
 
             <div className="space-y-3 text-sm mb-6">
@@ -242,10 +239,14 @@ export default function Carrito() {
                 <span className="text-[#2D5A27] font-medium">Coordinación directa</span>
               </div>
               <div className="border-t border-[#F0E9DF] pt-3 flex justify-between font-display text-lg font-bold text-[#2D1F12]">
-                <span>Total estimado</span>
+                <span>Total simulado</span>
                 <span className="text-[#C45E1A]">${totalPrice.toLocaleString()} MXN</span>
               </div>
             </div>
+
+            <p className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 mb-4">
+              Modo demostración: no se realizará ningún cobro real ni se llamará a una pasarela o API de pago. El pago y el abono al productor son simulados.
+            </p>
 
             <form onSubmit={handleCheckout} className="space-y-4">
               <div>
@@ -266,7 +267,7 @@ export default function Carrito() {
                 className="w-full bg-[#C45E1A] text-white py-3.5 rounded-xl font-bold text-base hover:bg-[#A34D12] transition-colors shadow-sm"
                 disabled={isSubmitting}
               >
-                {isSubmitting ? 'Enviando pedido...' : 'Solicitar pedido a productores'}
+                {isSubmitting ? 'Procesando simulación...' : 'Simular pago y confirmar compra'}
               </button>
 
               {checkoutError && (
@@ -277,7 +278,7 @@ export default function Carrito() {
             </form>
 
             <p className="text-xs text-[#7A6050] text-center mt-4">
-              Apoyo directo a la economía local de Maravatío.
+              Al confirmar, se descuenta el inventario y se notifica a cada productor.
             </p>
           </div>
         </div>

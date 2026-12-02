@@ -1,9 +1,11 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
+import { useStore } from '../context/StoreContext';
 import { ClockIcon, LeafIcon, LogOutIcon, PackageIcon, ShieldCheckIcon, XCircleIcon } from '../components/Icons';
 
 export default function VendorLayout() {
   const { user, logout } = useAuth();
+  const { simulatedOrders } = useStore();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -36,6 +38,12 @@ export default function VendorLayout() {
   }
 
   const status = user.vendorStatus || 'pendiente';
+  const pendingOrders = simulatedOrders.reduce(
+    (count, order) => count + order.items.filter(
+      item => item.producerId === user.id && item.shipmentStatus === 'pendiente'
+    ).length,
+    0
+  );
 
   return (
     <div className="flex min-h-screen bg-[#FAF6F0]">
@@ -89,6 +97,21 @@ export default function VendorLayout() {
               <span>Mis Productos</span>
             </Link>
 
+            <Link
+              to="/vendedor/pedidos"
+              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                location.pathname === '/vendedor/pedidos'
+                  ? 'bg-[#C45E1A] text-white'
+                  : 'text-[#D8CCBC] hover:bg-[#4A3020]'
+              }`}
+            >
+              <span>Pedidos y pagos</span>
+              {pendingOrders > 0 && (
+                <span className="bg-red-500 text-white text-[10px] min-w-5 h-5 px-1 rounded-full flex items-center justify-center">
+                  {pendingOrders}
+                </span>
+              )}
+            </Link>
             <Link
               to="/catalogo"
               className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-[#D8CCBC] hover:bg-[#4A3020] transition-colors"

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
 import type { Product } from '../../types';
 import { AlertTriangleIcon, PackageIcon } from '../../components/Icons';
+import { getImageUrl } from '../../utils/imageUrl';
 
 export default function GestionProductos() {
   const { products, categories, approvedVendors, deleteProduct, updateProduct, getProducer, getCategory } = useStore();
@@ -68,11 +69,13 @@ export default function GestionProductos() {
                   <tr key={product.id} className="hover:bg-[#FAF6F0]/40 transition-colors">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={`https://images.unsplash.com/${product.image}?w=60&h=60&fit=crop&auto=format`}
-                          alt={product.name}
-                          className="w-11 h-11 rounded-lg object-cover bg-[#E8DDD0] flex-shrink-0"
-                        />
+                        {product.image?.trim() && (
+                          <img
+                            src={getImageUrl(product.image, 60, 60)}
+                            alt={product.name}
+                            className="w-11 h-11 rounded-lg object-cover bg-[#E8DDD0] flex-shrink-0"
+                          />
+                        )}
                         <div>
                           <p className="font-semibold text-[#2D1F12] text-sm">{product.name}</p>
                           <p className="text-xs text-[#7A6050]">{product.location}</p>

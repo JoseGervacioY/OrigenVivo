@@ -48,10 +48,31 @@ export type Product = {
   image: string;
   location: string;
   available: boolean;
+  stock: number;
   status?: 'activo' | 'inactivo';
 };
 
 export type CartItem = {
   product: Product;
   quantity: number;
+};
+
+export type SimulatedOrderItem = {
+  productId: string;
+  productName: string;
+  producerId: string;
+  quantity: number;
+  unitPrice: number;
+  shipmentStatus: 'pendiente' | 'enviado';
+};
+
+export type SimulatedOrder = {
+  id: string;
+  buyerId: string;
+  buyerName: string;
+  items: SimulatedOrderItem[];
+  totalPrice: number;
+  notes: string;
+  paymentStatus: 'pagado_simulado';
+  createdAt: string;
 };

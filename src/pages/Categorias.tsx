@@ -37,11 +37,13 @@ export default function Categorias() {
                 <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {catProducts.map(p => (
                     <div key={p.id} className="bg-white border border-[#D8CCBC] rounded-xl overflow-hidden hover:shadow-md transition-shadow">
-                      <img
-                        src={getImageUrl(p.image, 300, 180)}
-                        alt={p.name}
-                        className="w-full h-36 object-cover bg-[#E8DDD0]"
-                      />
+                      {p.image?.trim() && (
+                        <img
+                          src={getImageUrl(p.image, 300, 180)}
+                          alt={p.name}
+                          className="w-full h-36 object-cover bg-[#E8DDD0]"
+                        />
+                      )}
                       <div className="p-3">
                         <p className="font-semibold text-[#2D1F12] text-sm leading-snug">{p.name}</p>
                         {p.price && <p className="text-[#6B3F1F] font-bold mt-1">${p.price} MXN</p>}

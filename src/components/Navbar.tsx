@@ -65,6 +65,14 @@ export default function Navbar() {
               )}
             </Link>
           )}
+          {isBuyer && (
+            <Link
+              to="/comprador/compras"
+              className="text-xs text-[#4A3020] px-2.5 py-1.5 rounded-lg font-semibold border border-[#D8CCBC] hover:bg-[#FAF6F0]"
+            >
+              Mis compras
+            </Link>
+          )}
 
           {/* Estado de Sesión */}
           {user ? (
@@ -141,6 +149,15 @@ export default function Navbar() {
         {/* Mobile menu and cart button */}
         <div className="flex md:hidden items-center gap-2">
           {/* Carrito móvil: Solo para comprador con sesión iniciada */}
+          {isBuyer && (
+            <Link
+              to="/comprador/compras"
+              onClick={() => setOpen(false)}
+              className="block w-full text-center border border-[#D8CCBC] text-[#4A3020] py-2.5 rounded-lg font-semibold text-sm mb-2"
+            >
+              Historial de compras
+            </Link>
+          )}
           {isBuyer && (
             <Link
               to="/carrito"

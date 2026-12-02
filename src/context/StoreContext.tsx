@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { Category, Producer, Product, User } from '../types';
+import type { CartItem, Category, Producer, Product, SimulatedOrder, User } from '../types';
 import { categories as defaultCategories } from '../data/mockData';
 import { useAuth } from './AuthContext';
 import { SupabaseService } from '../services/supabaseService';
@@ -12,10 +12,11 @@ interface StoreContextType {
   pendingVendors: User[];
   approvedVendors: User[];
   publicProducts: Product[];
+  simulatedOrders: SimulatedOrder[];
   addProduct: (product: Omit<Product, 'id'>, imageFile: File) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>, imageFile?: File) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
-  uploadProductImage: (file: File) => Promise<string | null>;
+  uploadProductImage: (file: File) => Promise<string>;
   approveVendor: (vendorId: string) => Promise<void>;
   rejectVendor: (vendorId: string) => Promise<void>;
   deleteVendor: (vendorId: string) => Promise<void>;
@@ -25,20 +26,54 @@ interface StoreContextType {
   getProductsByCategory: (categoryId: string) => Product[];
   getProductsByProducer: (producerId: string) => Product[];
   refreshCatalog: () => Promise<void>;
+  placeSimulatedOrder: (buyer: User, items: CartItem[], notes: string) => SimulatedOrder;
+  markShipmentSent: (orderId: string, productId: string, producerId: string) => void;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 const STORAGE_PRODUCTS = 'origen_vivo_products_v2';
+const STORAGE_COMMERCE = 'origen_vivo_simulated_commerce_v1';
+
+type SimulatedCommerceState = {
+  inventory: Record<string, number>;
+  orders: SimulatedOrder[];
+};
+
+function readCommerceState(): SimulatedCommerceState {
+  try {
+    const stored = localStorage.getItem(STORAGE_COMMERCE);
+    if (stored) {
+      const parsed = JSON.parse(stored) as Partial<SimulatedCommerceState>;
+      return {
+        inventory: parsed.inventory || {},
+        orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      };
+    }
+  } catch {
+    // ignore invalid local data
+  }
+  return { inventory: {}, orders: [] };
+}
+
+function applyInventory(product: Product, inventory: Record<string, number>): Product {
+  const stock = inventory[product.id] ?? product.stock ?? (product.available ? 1 : 0);
+  return { ...product, stock, available: product.available && stock > 0 };
+}
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, users, updateUserStatus, deleteUser } = useAuth();
 
   const [categories, setCategories] = useState<Category[]>(defaultCategories);
+  const [commerce, setCommerce] = useState<SimulatedCommerceState>(readCommerceState);
   const [products, setProducts] = useState<Product[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_PRODUCTS);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        const savedProducts = JSON.parse(stored) as Product[];
+        const inventory = readCommerceState().inventory;
+        return savedProducts.map(product => applyInventory(product, inventory));
+      }
     } catch {
       // ignore
     }
@@ -57,7 +92,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCategories(dbCategories);
       }
       if (dbProducts) {
-        setProducts(dbProducts);
+        const currentCommerce = readCommerceState();
+        setProducts(dbProducts.map(product => applyInventory(product, currentCommerce.inventory)));
       }
     } catch (err) {
       console.warn('Error al cargar datos de catálogo desde Supabase:', err);
@@ -68,6 +104,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     refreshCatalog();
   }, [refreshCatalog]);
+
+  useEffect(() => {
+    const syncSimulatedCommerce = (event: StorageEvent) => {
+      if (event.key !== STORAGE_COMMERCE) return;
+      const updatedCommerce = readCommerceState();
+      setCommerce(updatedCommerce);
+      setProducts(prev => prev.map(product => applyInventory(product, updatedCommerce.inventory)));
+    };
+
+    window.addEventListener('storage', syncSimulatedCommerce);
+    return () => window.removeEventListener('storage', syncSimulatedCommerce);
+  }, []);
 
   // Sincronizar respaldo en LocalStorage
   useEffect(() => {
@@ -91,8 +139,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return p.status !== 'inactivo';
   });
 
-  const uploadProductImage = async (file: File): Promise<string | null> => {
-    if (!user) return null;
+  const persistCommerce = (next: SimulatedCommerceState) => {
+    localStorage.setItem(STORAGE_COMMERCE, JSON.stringify(next));
+    setCommerce(next);
+  };
+
+  const uploadProductImage = async (file: File): Promise<string> => {
+    if (!user) {
+      throw new Error('Debes iniciar sesión para subir una fotografía de producto.');
+    }
     return await SupabaseService.uploadProductImage(file, user.id);
   };
 
@@ -105,9 +160,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const uploadedUrl = await SupabaseService.uploadProductImage(imageFile, user.id);
-    if (!uploadedUrl) {
-      throw new Error('No se pudo subir la fotografía. Verifica tu conexión e inténtalo de nuevo.');
-    }
 
     const payload = {
       ...data,
@@ -122,8 +174,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       status: 'activo',
     };
 
-    setProducts(prev => [newProduct, ...prev.filter(p => p.id !== newProduct.id)]);
-    return newProduct;
+    const productWithStock = { ...newProduct, stock: data.stock };
+    const nextCommerce = {
+      ...commerce,
+      inventory: { ...commerce.inventory, [productWithStock.id]: productWithStock.stock },
+    };
+    persistCommerce(nextCommerce);
+    setProducts(prev => [productWithStock, ...prev.filter(p => p.id !== productWithStock.id)]);
+    return productWithStock;
   };
 
   const updateProduct = async (id: string, updates: Partial<Product>, imageFile?: File): Promise<void> => {
@@ -131,22 +189,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (imageFile && user) {
       const uploadedUrl = await SupabaseService.uploadProductImage(imageFile, user.id);
-      if (uploadedUrl) {
-        finalUpdates.image = uploadedUrl;
-      }
+      finalUpdates.image = uploadedUrl;
     }
 
     if (isSupabaseConfigured) {
       await SupabaseService.updateProduct(id, finalUpdates);
     }
 
-    setProducts(prev => prev.map(p => (p.id === id ? { ...p, ...finalUpdates } : p)));
+    if (finalUpdates.stock !== undefined) {
+      const nextCommerce = {
+        ...commerce,
+        inventory: { ...commerce.inventory, [id]: finalUpdates.stock },
+      };
+      persistCommerce(nextCommerce);
+    }
+    setProducts(prev => prev.map(p => {
+      if (p.id !== id) return p;
+      const updated = { ...p, ...finalUpdates };
+      return { ...updated, available: updated.available && updated.stock > 0 };
+    }));
   };
 
   const deleteProduct = async (id: string): Promise<void> => {
     if (isSupabaseConfigured) {
       await SupabaseService.deleteProduct(id);
     }
+    const inventory = { ...commerce.inventory };
+    delete inventory[id];
+    persistCommerce({ ...commerce, inventory });
     setProducts(prev => prev.filter(p => p.id !== id));
   };
 
@@ -197,6 +267,91 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return products.filter(p => p.producerId === producerId);
   };
 
+  const placeSimulatedOrder = (buyer: User, items: CartItem[], notes: string): SimulatedOrder => {
+    if (items.length === 0) {
+      throw new Error('El carrito está vacío.');
+    }
+
+    const orderItems = items.map(({ product: cartProduct, quantity }) => {
+      const product = products.find(current => current.id === cartProduct.id);
+      if (!product || !product.available || product.stock < quantity) {
+        throw new Error(`No hay inventario suficiente para "${cartProduct.name}". Actualiza la cantidad e inténtalo de nuevo.`);
+      }
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        throw new Error('La cantidad del pedido no es válida.');
+      }
+      if (product.price === null || !Number.isFinite(product.price) || product.price <= 0) {
+        throw new Error(`El producto "${product.name}" no tiene un precio válido para simular el pago.`);
+      }
+
+      return {
+        product,
+        quantity,
+        unitPrice: product.price,
+      };
+    });
+
+    const order: SimulatedOrder = {
+      id: `sim_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      buyerId: buyer.id,
+      buyerName: buyer.name,
+      items: orderItems.map(({ product, quantity, unitPrice }) => ({
+        productId: product.id,
+        productName: product.name,
+        producerId: product.producerId,
+        quantity,
+        unitPrice,
+        shipmentStatus: 'pendiente',
+      })),
+      totalPrice: orderItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0),
+      notes: notes.trim(),
+      paymentStatus: 'pagado_simulado',
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextCommerce: SimulatedCommerceState = {
+      inventory: {
+        ...commerce.inventory,
+        ...Object.fromEntries(orderItems.map(({ product, quantity }) => [
+          product.id,
+          product.stock - quantity,
+        ])),
+      },
+      orders: [order, ...commerce.orders],
+    };
+
+    persistCommerce(nextCommerce);
+    setProducts(prev => prev.map(product => {
+      const purchased = orderItems.find(item => item.product.id === product.id);
+      if (!purchased) return product;
+      const stock = product.stock - purchased.quantity;
+      return { ...product, stock, available: stock > 0 };
+    }));
+
+    return order;
+  };
+
+  const markShipmentSent = (orderId: string, productId: string, producerId: string) => {
+    const order = commerce.orders.find(existing => existing.id === orderId);
+    const item = order?.items.find(existing => existing.productId === productId);
+    if (!item || item.producerId !== producerId) {
+      throw new Error('No se encontró el artículo de este pedido para tu cuenta.');
+    }
+    if (item.shipmentStatus === 'enviado') return;
+
+    persistCommerce({
+      ...commerce,
+      orders: commerce.orders.map(existing => existing.id !== orderId ? existing : {
+        ...existing,
+        items: existing.items.map(orderItem =>
+          orderItem.productId === productId && orderItem.producerId === producerId
+            ? { ...orderItem, shipmentStatus: 'enviado' }
+            : orderItem
+        ),
+      }),
+    });
+  };
+
   return (
     <StoreContext.Provider
       value={{
@@ -206,6 +361,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pendingVendors,
         approvedVendors,
         publicProducts,
+        simulatedOrders: commerce.orders,
         addProduct,
         updateProduct,
         deleteProduct,
@@ -219,6 +375,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         getProductsByCategory,
         getProductsByProducer,
         refreshCatalog,
+        placeSimulatedOrder,
+        markShipmentSent,
       }}
     >
       {children}

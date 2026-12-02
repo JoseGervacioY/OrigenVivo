@@ -16,6 +16,7 @@ import Carrito from './pages/Carrito';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
 import AjustesCuenta from './pages/AjustesCuenta';
+import HistorialCompras from './pages/comprador/HistorialCompras';
 
 // Vistas de administración
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -24,6 +25,7 @@ import GestionProductos from './pages/admin/GestionProductos';
 
 // Vistas de productor / vendedor
 import MisProductos from './pages/vendedor/MisProductos';
+import MisPedidos from './pages/vendedor/MisPedidos';
 
 export const router = createBrowserRouter([
   {
@@ -39,6 +41,7 @@ export const router = createBrowserRouter([
       { path: 'nosotros', Component: Nosotros },
       { path: 'contacto', Component: Contacto },
       { path: 'carrito', Component: Carrito },
+      { path: 'comprador/compras', Component: HistorialCompras },
       { path: 'login', Component: Login },
       { path: 'registro', Component: Registro },
       { path: 'ajustes', Component: AjustesCuenta },
@@ -64,6 +67,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: () => <Navigate to="/vendedor/productos" replace /> },
       { path: 'productos', Component: MisProductos },
+      { path: 'pedidos', Component: MisPedidos },
     ],
   },
 ]);

@@ -54,11 +54,13 @@ export default function ProductoDetalle() {
         {/* Imagen */}
         <div>
           <div className="rounded-2xl overflow-hidden bg-[#E8DDD0] shadow-sm">
-            <img
-              src={getImageUrl(product.image, 700, 500)}
-              alt={product.name}
-              className="w-full h-80 md:h-96 object-cover"
-            />
+            {product.image?.trim() && (
+              <img
+                src={getImageUrl(product.image, 700, 500)}
+                alt={product.name}
+                className="w-full h-80 md:h-96 object-cover"
+              />
+            )}
           </div>
         </div>
 
@@ -104,7 +106,8 @@ export default function ProductoDetalle() {
                     </button>
                     <span className="px-4 font-bold text-base text-[#2D1F12]">{quantity}</span>
                     <button
-                      onClick={() => setQuantity(quantity + 1)}
+                      onClick={() => setQuantity(Math.min(product.stock, quantity + 1))}
+                      disabled={quantity >= product.stock}
                       className="p-2.5 text-[#4A3020] hover:bg-[#FAF6F0] transition-colors"
                       aria-label="Aumentar"
                     >
@@ -112,7 +115,7 @@ export default function ProductoDetalle() {
                     </button>
                   </div>
                   <span className="text-xs text-[#7A6050]">
-                    Subtotal: <strong>${((product.price || 0) * quantity).toLocaleString()} MXN</strong>
+                    {product.stock} unidades disponibles · Subtotal: <strong>${((product.price || 0) * quantity).toLocaleString()} MXN</strong>
                   </span>
                 </div>
 

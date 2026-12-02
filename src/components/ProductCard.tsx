@@ -30,11 +30,13 @@ export default function ProductCard({ product }: { product: Product }) {
     <div className="bg-white rounded-xl border border-[#D8CCBC] overflow-hidden hover:shadow-lg transition-shadow group flex flex-col justify-between">
       <div>
         <div className="relative overflow-hidden bg-[#E8DDD0]">
-          <img
-            src={getImageUrl(product.image, 400, 280)}
-            alt={product.name}
-            className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
-          />
+          {product.image?.trim() && (
+            <img
+              src={getImageUrl(product.image, 400, 280)}
+              alt={product.name}
+              className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          )}
           {!product.available && (
             <span className="absolute top-2 left-2 bg-[#7A6050] text-white text-xs px-2.5 py-1 rounded-full font-medium">
               Agotado

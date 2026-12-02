@@ -92,7 +92,7 @@ Al seleccionar un producto, mostrar:
 - Ubicación.
 - Botón “Contactar productor”.
 
-Evitar procesos complicados de compra. El objetivo principal de la plataforma es mostrar y dar a conocer los productos y facilitar el contacto con los productores.
+Mantener el proceso de compra sencillo. En el modo de demostración, el comprador puede confirmar una compra sin una pasarela de pago ni llamadas de pago a una API. La confirmación descuenta el inventario local, registra un abono ficticio para cada productor y muestra el pedido en su panel para que marque el envío como simulado. No se realiza ningún cobro ni notificación externa, y estos datos de demostración se guardan en el navegador.
 
 SECCIÓN DE PRODUCTORES:
 
