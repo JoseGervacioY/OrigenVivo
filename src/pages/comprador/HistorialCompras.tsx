@@ -5,7 +5,7 @@ import { CartIcon, CheckCircleIcon } from '../../components/Icons';
 
 export default function HistorialCompras() {
   const { user } = useAuth();
-  const { simulatedOrders, getProducer } = useStore();
+  const { simulatedOrders, ordersError, refreshOrders, getProducer } = useStore();
 
   if (!user || user.role !== 'cliente') {
     return (
@@ -41,8 +41,17 @@ export default function HistorialCompras() {
       </div>
 
       <p className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 mb-6">
-        Estos pedidos y pagos son simulados y se guardan localmente en este navegador. No representan cobros reales.
+        Los pedidos se guardan en la base de datos. El pago es una simulación y no representa un cobro real.
       </p>
+
+      {ordersError && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 mb-4">
+          <p>{ordersError}</p>
+          <button onClick={() => void refreshOrders()} className="font-semibold underline mt-1">
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {purchases.length === 0 ? (
         <div className="bg-white border border-[#D8CCBC] rounded-2xl p-12 text-center shadow-sm">
@@ -75,9 +84,13 @@ export default function HistorialCompras() {
                     {new Date(order.createdAt).toLocaleString()}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1 w-fit rounded-full bg-green-100 text-green-800 text-xs font-semibold px-3 py-1">
-                  <CheckCircleIcon className="w-3.5 h-3.5" />
-                  Pago simulado
+                <span className={`inline-flex items-center gap-1 w-fit rounded-full text-xs font-semibold px-3 py-1 ${
+                  order.paymentStatus === 'pagado_simulado'
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-gray-100 text-gray-700'
+                }`}>
+                  {order.paymentStatus === 'pagado_simulado' && <CheckCircleIcon className="w-3.5 h-3.5" />}
+                  {order.paymentStatus === 'pagado_simulado' ? 'Pago simulado' : 'Pago no registrado'}
                 </span>
               </div>
 

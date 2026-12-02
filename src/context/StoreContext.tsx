@@ -13,6 +13,7 @@ interface StoreContextType {
   approvedVendors: User[];
   publicProducts: Product[];
   simulatedOrders: SimulatedOrder[];
+  ordersError: string;
   addProduct: (product: Omit<Product, 'id'>, imageFile: File) => Promise<Product>;
   updateProduct: (id: string, updates: Partial<Product>, imageFile?: File) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
@@ -26,8 +27,9 @@ interface StoreContextType {
   getProductsByCategory: (categoryId: string) => Product[];
   getProductsByProducer: (producerId: string) => Product[];
   refreshCatalog: () => Promise<void>;
-  placeSimulatedOrder: (buyer: User, items: CartItem[], notes: string) => SimulatedOrder;
-  markShipmentSent: (orderId: string, productId: string, producerId: string) => void;
+  refreshOrders: () => Promise<void>;
+  placeSimulatedOrder: (buyer: User, items: CartItem[], notes: string) => Promise<SimulatedOrder>;
+  markShipmentSent: (orderId: string, orderItemId: string, producerId: string) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
@@ -66,6 +68,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [categories, setCategories] = useState<Category[]>(defaultCategories);
   const [commerce, setCommerce] = useState<SimulatedCommerceState>(readCommerceState);
+  const [databaseOrders, setDatabaseOrders] = useState<SimulatedOrder[]>([]);
+  const [ordersError, setOrdersError] = useState('');
   const [products, setProducts] = useState<Product[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_PRODUCTS);
@@ -92,8 +96,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCategories(dbCategories);
       }
       if (dbProducts) {
-        const currentCommerce = readCommerceState();
-        setProducts(dbProducts.map(product => applyInventory(product, currentCommerce.inventory)));
+        setProducts(dbProducts);
       }
     } catch (err) {
       console.warn('Error al cargar datos de catálogo desde Supabase:', err);
@@ -110,12 +113,61 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (event.key !== STORAGE_COMMERCE) return;
       const updatedCommerce = readCommerceState();
       setCommerce(updatedCommerce);
-      setProducts(prev => prev.map(product => applyInventory(product, updatedCommerce.inventory)));
+      if (!isSupabaseConfigured) {
+        setProducts(prev => prev.map(product => applyInventory(product, updatedCommerce.inventory)));
+      }
     };
 
     window.addEventListener('storage', syncSimulatedCommerce);
     return () => window.removeEventListener('storage', syncSimulatedCommerce);
   }, []);
+
+  const refreshOrders = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setOrdersError('Supabase no está configurado; no se puede consultar el historial de la base de datos.');
+      return;
+    }
+
+    try {
+      const orders = await SupabaseService.getOrders();
+      setDatabaseOrders(orders);
+      setOrdersError('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudo cargar el historial de pedidos.';
+      setOrdersError(message);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setDatabaseOrders([]);
+      setOrdersError('');
+      return;
+    }
+
+    let active = true;
+    const loadOrders = async () => {
+      try {
+        const orders = await SupabaseService.getOrders();
+        if (active) {
+          setDatabaseOrders(orders);
+          setOrdersError('');
+        }
+      } catch (error) {
+        if (active) {
+          setOrdersError(error instanceof Error ? error.message : 'No se pudo cargar el historial de pedidos.');
+        }
+      }
+    };
+    const handleFocus = () => { void loadOrders(); };
+
+    void loadOrders();
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [user?.id]);
 
   // Sincronizar respaldo en LocalStorage
   useEffect(() => {
@@ -166,13 +218,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       image: uploadedUrl,
     };
 
-    const createdProduct = await SupabaseService.createProduct(payload, user.id);
-
-    const newProduct: Product = createdProduct || {
-      ...payload,
-      id: `prod_${Date.now()}`,
-      status: 'activo',
-    };
+    const newProduct = await SupabaseService.createProduct(payload, user.id);
+    if (!newProduct) {
+      throw new Error('La fotografía se subió, pero Supabase no pudo registrar el producto.');
+    }
 
     const productWithStock = { ...newProduct, stock: data.stock };
     const nextCommerce = {
@@ -193,7 +242,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     if (isSupabaseConfigured) {
-      await SupabaseService.updateProduct(id, finalUpdates);
+      const updated = await SupabaseService.updateProduct(id, finalUpdates);
+      if (!updated) {
+        throw new Error('Supabase no pudo guardar los cambios del producto. Verifica los permisos de la cuenta.');
+      }
     }
 
     if (finalUpdates.stock !== undefined) {
@@ -267,7 +319,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return products.filter(p => p.producerId === producerId);
   };
 
-  const placeSimulatedOrder = (buyer: User, items: CartItem[], notes: string): SimulatedOrder => {
+  const placeSimulatedOrder = async (
+    buyer: User,
+    items: CartItem[],
+    notes: string
+  ): Promise<SimulatedOrder> => {
     if (items.length === 0) {
       throw new Error('El carrito está vacío.');
     }
@@ -291,36 +347,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
     });
 
-    const order: SimulatedOrder = {
-      id: `sim_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      buyerId: buyer.id,
-      buyerName: buyer.name,
-      items: orderItems.map(({ product, quantity, unitPrice }) => ({
+    const order = await SupabaseService.createSimulatedOrder(
+      orderItems.map(({ product, quantity, unitPrice }) => ({
         productId: product.id,
         productName: product.name,
         producerId: product.producerId,
         quantity,
         unitPrice,
-        shipmentStatus: 'pendiente',
       })),
-      totalPrice: orderItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0),
-      notes: notes.trim(),
-      paymentStatus: 'pagado_simulado',
-      createdAt: new Date().toISOString(),
-    };
+      notes
+    );
 
-    const nextCommerce: SimulatedCommerceState = {
-      inventory: {
-        ...commerce.inventory,
-        ...Object.fromEntries(orderItems.map(({ product, quantity }) => [
-          product.id,
-          product.stock - quantity,
-        ])),
-      },
-      orders: [order, ...commerce.orders],
-    };
-
-    persistCommerce(nextCommerce);
+    setDatabaseOrders(prev => [order, ...prev.filter(existing => existing.id !== order.id)]);
+    setOrdersError('');
     setProducts(prev => prev.map(product => {
       const purchased = orderItems.find(item => item.product.id === product.id);
       if (!purchased) return product;
@@ -331,9 +370,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return order;
   };
 
-  const markShipmentSent = (orderId: string, productId: string, producerId: string) => {
+  const markShipmentSent = async (orderId: string, orderItemId: string, producerId: string): Promise<void> => {
+    const databaseOrder = databaseOrders.find(existing => existing.id === orderId);
+    if (databaseOrder) {
+      const databaseItem = databaseOrder.items.find(
+        existing => (existing.databaseId === orderItemId || existing.productId === orderItemId) &&
+          existing.producerId === producerId
+      );
+      if (!databaseItem?.databaseId) {
+        throw new Error('No se encontró el artículo del pedido en la base de datos.');
+      }
+      if (databaseItem.shipmentStatus === 'enviado') return;
+
+      await SupabaseService.markSimulatedShipmentSent(databaseItem.databaseId);
+      setDatabaseOrders(prev => prev.map(existing => existing.id !== orderId ? existing : {
+        ...existing,
+        items: existing.items.map(orderItem =>
+          orderItem.databaseId === databaseItem.databaseId && orderItem.producerId === producerId
+            ? { ...orderItem, shipmentStatus: 'enviado' }
+            : orderItem
+        ),
+      }));
+      return;
+    }
+
     const order = commerce.orders.find(existing => existing.id === orderId);
-    const item = order?.items.find(existing => existing.productId === productId);
+    const item = order?.items.find(existing => existing.productId === orderItemId);
     if (!item || item.producerId !== producerId) {
       throw new Error('No se encontró el artículo de este pedido para tu cuenta.');
     }
@@ -344,7 +406,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       orders: commerce.orders.map(existing => existing.id !== orderId ? existing : {
         ...existing,
         items: existing.items.map(orderItem =>
-          orderItem.productId === productId && orderItem.producerId === producerId
+          orderItem.productId === orderItemId && orderItem.producerId === producerId
             ? { ...orderItem, shipmentStatus: 'enviado' }
             : orderItem
         ),
@@ -361,7 +423,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pendingVendors,
         approvedVendors,
         publicProducts,
-        simulatedOrders: commerce.orders,
+        simulatedOrders: [...databaseOrders, ...commerce.orders],
+        ordersError,
         addProduct,
         updateProduct,
         deleteProduct,
@@ -375,6 +438,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         getProductsByCategory,
         getProductsByProducer,
         refreshCatalog,
+        refreshOrders,
         placeSimulatedOrder,
         markShipmentSent,
       }}

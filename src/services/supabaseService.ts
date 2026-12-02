@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import type { Category, Product, User, VendorStatus } from '../types';
+import type { Category, Product, SimulatedOrder, User, VendorStatus } from '../types';
 
 export interface DatabaseProfile {
   id: string;
@@ -44,18 +44,25 @@ export interface DatabaseCategory {
 }
 
 export interface DatabaseOrderItem {
-  product_id: string;
+  id: string;
+  product_id: string | null;
+  product_name: string;
+  producer_id: string | null;
   quantity: number;
   unit_price: number;
+  shipment_status: 'pendiente' | 'enviado';
 }
 
 export interface DatabaseOrder {
   id: string;
   buyer_id: string;
+  buyer_name: string;
   total_price: number;
   notes?: string | null;
   status: 'pendiente' | 'coordinando' | 'completado' | 'cancelado';
+  payment_status: 'pagado_simulado' | 'sin_pago';
   created_at: string;
+  order_items: DatabaseOrderItem[];
 }
 
 // Convertidor de BD a Modelo Frontend User
@@ -90,6 +97,27 @@ export function mapDbProductToProduct(p: DatabaseProduct): Product {
     available: p.available,
     stock: p.stock ?? (p.available ? 1 : 0),
     status: p.status,
+  };
+}
+
+function mapDatabaseOrder(order: DatabaseOrder): SimulatedOrder {
+  return {
+    id: order.id,
+    buyerId: order.buyer_id,
+    buyerName: order.buyer_name,
+    totalPrice: Number(order.total_price),
+    notes: order.notes || '',
+    paymentStatus: order.payment_status,
+    createdAt: order.created_at,
+    items: (order.order_items || []).map(item => ({
+      databaseId: item.id,
+      productId: item.product_id || '',
+      productName: item.product_name || 'Producto eliminado',
+      producerId: item.producer_id || '',
+      quantity: item.quantity,
+      unitPrice: Number(item.unit_price),
+      shipmentStatus: item.shipment_status,
+    })),
   };
 }
 
@@ -177,6 +205,7 @@ export const SupabaseService = {
         image_url: product.image,
         location: product.location || 'Maravatío, Michoacán',
         available: product.available !== false,
+        stock: product.stock,
         status: product.status || 'activo',
       })
       .select()
@@ -199,6 +228,7 @@ export const SupabaseService = {
     if (updates.image !== undefined) dbUpdates.image_url = updates.image;
     if (updates.location !== undefined) dbUpdates.location = updates.location;
     if (updates.available !== undefined) dbUpdates.available = updates.available;
+    if (updates.stock !== undefined) dbUpdates.stock = updates.stock;
     if (updates.status !== undefined) dbUpdates.status = updates.status;
 
     const { error } = await supabase.from('products').update(dbUpdates).eq('id', id);
@@ -322,49 +352,71 @@ export const SupabaseService = {
   // ==========================================
   // PEDIDOS
   // ==========================================
-  async createOrder(
-    buyerId: string,
-    items: Array<{ productId: string; quantity: number; unitPrice: number }>,
-    notes: string
-  ): Promise<DatabaseOrder | null> {
-    if (!isSupabaseConfigured) return null;
-
-    const totalPrice = items.reduce(
-      (total, item) => total + item.unitPrice * item.quantity,
-      0
-    );
-
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        buyer_id: buyerId,
-        total_price: totalPrice,
-        notes: notes.trim() || null,
-        status: 'pendiente',
-      })
-      .select()
-      .single();
-
-    if (orderError || !order) {
-      console.error('Error al crear el pedido:', orderError);
-      return null;
+  async getOrders(): Promise<SimulatedOrder[]> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para consultar el historial de compras.');
     }
 
-    const { error: itemsError } = await supabase
-      .from('order_items')
-      .insert(items.map(item => ({
-        order_id: order.id,
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      throw new Error(`No se pudo verificar la sesión para consultar pedidos: ${sessionError.message}`);
+    }
+    if (!sessionData.session) {
+      throw new Error('Inicia sesión con una cuenta de Supabase para consultar los pedidos guardados en la base de datos.');
+    }
+
+    const { data, error } = await supabase
+      .from('orders')
+      .select('id, buyer_id, buyer_name, total_price, notes, status, payment_status, created_at, order_items(id, product_id, product_name, producer_id, quantity, unit_price, shipment_status)')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No se pudo cargar el historial de pedidos: ${error.message}`);
+    }
+    if (!data) {
+      throw new Error('Supabase no devolvió los pedidos guardados.');
+    }
+    return (data as DatabaseOrder[]).map(mapDatabaseOrder);
+  },
+
+  async createSimulatedOrder(
+    items: Array<{
+      productId: string;
+      productName: string;
+      producerId: string;
+      quantity: number;
+      unitPrice: number;
+    }>,
+    notes: string
+  ): Promise<SimulatedOrder> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado; no se puede guardar el pedido en la base de datos.');
+    }
+
+    const { data, error } = await supabase.rpc('create_simulated_order', {
+      p_items: items.map(item => ({
         product_id: item.productId,
         quantity: item.quantity,
-        unit_price: item.unitPrice,
-      })));
+      })),
+      p_notes: notes.trim() || null,
+    });
 
-    if (itemsError) {
-      console.error('Error al agregar los productos del pedido:', itemsError);
-      await supabase.from('orders').delete().eq('id', order.id);
-      return null;
+    if (error || !data) {
+      throw new Error(`No se pudo guardar la compra simulada: ${error?.message || 'Supabase no devolvió el pedido.'}`);
+    }
+    return mapDatabaseOrder(data as DatabaseOrder);
+  },
+
+  async markSimulatedShipmentSent(orderItemId: string): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para actualizar los envíos.');
     }
 
-    return order as DatabaseOrder;
+    const { error } = await supabase.rpc('mark_simulated_shipment_sent', {
+      p_order_item_id: orderItemId,
+    });
+    if (error) {
+      throw new Error(`No se pudo actualizar el envío simulado: ${error.message}`);
+    }
   },
 };

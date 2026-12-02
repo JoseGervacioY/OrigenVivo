@@ -58,7 +58,7 @@ export default function Carrito() {
     setCheckoutError('');
 
     try {
-      placeSimulatedOrder(user, items, checkoutNote);
+      await placeSimulatedOrder(user, items, checkoutNote);
       setOrderSent(true);
       clearCart();
     } catch (error) {

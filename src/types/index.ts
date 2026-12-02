@@ -58,6 +58,7 @@ export type CartItem = {
 };
 
 export type SimulatedOrderItem = {
+  databaseId?: string;
   productId: string;
   productName: string;
   producerId: string;
@@ -73,6 +74,6 @@ export type SimulatedOrder = {
   items: SimulatedOrderItem[];
   totalPrice: number;
   notes: string;
-  paymentStatus: 'pagado_simulado';
+  paymentStatus: 'pagado_simulado' | 'sin_pago';
   createdAt: string;
 };

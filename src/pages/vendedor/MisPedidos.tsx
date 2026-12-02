@@ -4,7 +4,7 @@ import { useStore } from '../../context/StoreContext';
 
 export default function MisPedidos() {
   const { user } = useAuth();
-  const { simulatedOrders, markShipmentSent } = useStore();
+  const { simulatedOrders, ordersError, refreshOrders, markShipmentSent } = useStore();
   const [actionError, setActionError] = useState('');
 
   if (!user || user.role !== 'vendedor') {
@@ -32,10 +32,10 @@ export default function MisPedidos() {
     0
   );
 
-  function handleMarkSent(orderId: string, productId: string) {
+  async function handleMarkSent(orderId: string, orderItemId: string) {
     setActionError('');
     try {
-      markShipmentSent(orderId, productId, producerId);
+      await markShipmentSent(orderId, orderItemId, producerId);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : 'No se pudo actualizar el envío simulado.');
     }
@@ -59,8 +59,17 @@ export default function MisPedidos() {
       </div>
 
       <p className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 mb-6">
-        Entorno de demostración: no se recibió dinero real ni se envió ninguna notificación externa. Los pagos, avisos e inventario se guardan localmente en este navegador.
+        Entorno de demostración: no se recibió dinero real ni se envió ninguna notificación externa. Los pedidos y estados de envío se guardan en la base de datos.
       </p>
+
+      {ordersError && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 mb-4">
+          <p>{ordersError}</p>
+          <button onClick={() => void refreshOrders()} className="font-semibold underline mt-1">
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {actionError && (
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 mb-4">
@@ -87,13 +96,13 @@ export default function MisPedidos() {
                   </p>
                 </div>
                 <span className="w-fit rounded-full bg-green-100 text-green-800 text-xs font-semibold px-3 py-1">
-                  Pago simulado acreditado
+                  {order.paymentStatus === 'pagado_simulado' ? 'Pago simulado acreditado' : 'Pago no registrado'}
                 </span>
               </div>
 
               <div className="space-y-3">
                 {order.items.map(item => (
-                  <div key={item.productId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div key={item.databaseId || item.productId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-sm text-[#2D1F12]">{item.productName}</p>
                       <p className="text-xs text-[#7A6050]">
@@ -106,7 +115,7 @@ export default function MisPedidos() {
                       </span>
                       {item.shipmentStatus === 'pendiente' ? (
                         <button
-                          onClick={() => handleMarkSent(order.id, item.productId)}
+                          onClick={() => handleMarkSent(order.id, item.databaseId || item.productId)}
                           className="bg-[#C45E1A] text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-[#A34D12]"
                         >
                           Marcar envío simulado
