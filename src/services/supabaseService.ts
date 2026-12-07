@@ -18,6 +18,7 @@ export interface DatabaseProfile {
   producer_type?: string | null;
   community?: string | null;
   vendor_location_type?: VendorLocationType | null;
+  vendor_location_description?: string | null;
   address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -104,6 +105,7 @@ export function mapProfileToUser(p: DatabaseProfile): User {
     producerType: p.producer_type || 'Artesana / Artesano',
     community: p.community || 'Maravatío, Michoacán',
     vendorLocationType: p.vendor_location_type || undefined,
+    vendorLocationDescription: p.vendor_location_description || undefined,
     address: p.address || undefined,
     latitude: p.latitude ?? undefined,
     longitude: p.longitude ?? undefined,
@@ -244,6 +246,26 @@ export const SupabaseService = {
     }
     if (!data) {
       throw new Error('Supabase no actualizó el estado. Verifica que la sesión tenga permisos de administrador.');
+    }
+  },
+
+  async updateVendorLocationDescription(userId: string, description: string): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para actualizar la ubicación.');
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ vendor_location_description: description })
+      .eq('id', userId)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`No se pudo actualizar la ubicación del puesto: ${error.message}`);
+    }
+    if (!data) {
+      throw new Error('No se actualizó la ubicación. Verifica tu sesión y vuelve a intentarlo.');
     }
   },
 

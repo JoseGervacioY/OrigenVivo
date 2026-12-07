@@ -12,6 +12,46 @@ type PhysicalVendor = User & {
   longitude: number;
 };
 
+function createVendorAvatar(vendor: User, size: number): HTMLElement {
+  const avatar = document.createElement('span');
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.title = vendor.businessName || vendor.name;
+  avatar.style.cssText = [
+    `width:${size}px`,
+    `height:${size}px`,
+    'display:flex',
+    'align-items:center',
+    'justify-content:center',
+    'overflow:hidden',
+    'border:3px solid white',
+    'border-radius:50%',
+    'background:#F0E9DF',
+    'box-shadow:0 1px 5px rgba(56,35,19,.55)',
+    `font-size:${Math.round(size * 0.55)}px`,
+    'line-height:1',
+  ].join(';');
+
+  if (!vendor.image) {
+    avatar.textContent = '🏪';
+    return avatar;
+  }
+
+  const image = document.createElement('img');
+  image.src = vendor.image;
+  image.alt = '';
+  image.loading = 'lazy';
+  image.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%';
+  image.addEventListener(
+    'error',
+    () => {
+      avatar.replaceChildren(document.createTextNode('🏪'));
+    },
+    { once: true }
+  );
+  avatar.append(image);
+  return avatar;
+}
+
 export default function Ubicaciones() {
   const { approvedVendors } = useStore();
   const mapElement = useRef<HTMLDivElement>(null);
@@ -76,12 +116,29 @@ export default function Ubicaciones() {
           const position = L.latLng(vendor.latitude, vendor.longitude);
           bounds.extend(position);
           const popup = document.createElement('div');
+          popup.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:190px';
+          popup.append(createVendorAvatar(vendor, 44));
+          const details = document.createElement('div');
           const name = document.createElement('strong');
+          const owner = document.createElement('p');
           const address = document.createElement('p');
           name.textContent = vendor.businessName || vendor.name;
+          owner.textContent = `Titular: ${vendor.name}`;
+          owner.style.cssText = 'margin:3px 0;color:#7A6050;font-size:12px';
           address.textContent = vendor.address;
-          popup.append(name, address);
-          L.marker(position).addTo(currentMap).bindPopup(popup);
+          address.style.cssText = 'margin:3px 0 0;color:#7A6050;font-size:12px';
+          details.append(name, owner, address);
+          popup.append(details);
+          const iconSize = 44;
+          L.marker(position, {
+            title: vendor.businessName || vendor.name,
+            icon: L.divIcon({
+              className: 'vendor-map-div-icon',
+              html: createVendorAvatar(vendor, iconSize),
+              iconSize: [iconSize, iconSize],
+              iconAnchor: [iconSize / 2, iconSize / 2],
+            }),
+          }).addTo(currentMap).bindPopup(popup);
         });
 
         if (physicalLocations.length > 1) {
@@ -177,8 +234,9 @@ export default function Ubicaciones() {
                   <LocationIcon className="w-4 h-4 text-[#C45E1A]" />
                   {vendor.community || 'Maravatío, Michoacán'}
                 </p>
-                <p className="text-xs text-[#7A6050] mt-3">
-                  Ubicación aproximada; consulta con el vendedor para conocer su punto de venta actual.
+                <p className="text-sm text-[#4A3020] mt-3">
+                  {vendor.vendorLocationDescription ||
+                    'Ubicación aproximada; consulta con el vendedor para conocer su punto de venta actual.'}
                 </p>
                 <Link
                   to={`/productor/${vendor.id}`}

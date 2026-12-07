@@ -13,6 +13,7 @@ interface RegisterData {
   producerType?: string;
   community?: string;
   vendorLocationType?: VendorLocationType;
+  vendorLocationDescription?: string;
   address?: string;
   latitude?: number;
   longitude?: number;
@@ -33,6 +34,7 @@ interface AuthContextType {
   logout: () => void;
   deleteAccount: () => Promise<{ success: boolean; message?: string }>;
   updateUserStatus: (userId: string, status: VendorStatus) => Promise<void>;
+  updateVendorLocationDescription: (description: string) => Promise<void>;
   deleteUser: (userId: string) => Promise<void>;
   refreshUsers: () => Promise<void>;
 }
@@ -297,6 +299,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           (!data.address?.trim() ||
             !Number.isFinite(data.latitude) ||
             !Number.isFinite(data.longitude))) ||
+        (data.vendorLocationType === 'ambulante' &&
+          (!data.vendorLocationDescription?.trim() ||
+            data.vendorLocationDescription.trim().length > 300)) ||
         !data.description?.trim() ||
         !data.profilePhoto)
     ) {
@@ -323,6 +328,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               producerType: data.producerType?.trim() || 'Artesana / Artesano',
               community: data.community?.trim() || 'Maravatío, Michoacán',
               vendorLocationType: data.vendorLocationType || null,
+              vendorLocationDescription: data.vendorLocationDescription?.trim() || null,
               address: data.address?.trim() || null,
               latitude: data.latitude ?? null,
               longitude: data.longitude ?? null,
@@ -370,6 +376,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             producerType: data.producerType?.trim(),
             community: data.community?.trim(),
             vendorLocationType: data.vendorLocationType,
+            vendorLocationDescription: data.vendorLocationDescription?.trim(),
             address: data.address?.trim(),
             latitude: data.latitude,
             longitude: data.longitude,
@@ -413,6 +420,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       producerType: data.producerType?.trim() || 'Artesano / Productor',
       community: data.community?.trim() || 'Maravatío, Michoacán',
       vendorLocationType: data.vendorLocationType,
+      vendorLocationDescription: data.vendorLocationDescription?.trim(),
       address: data.address?.trim(),
       latitude: data.latitude,
       longitude: data.longitude,
@@ -486,6 +494,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateVendorLocationDescription = async (description: string) => {
+    const cleanDescription = description.trim();
+    if (
+      !user ||
+      user.role !== 'vendedor' ||
+      user.vendorLocationType !== 'ambulante'
+    ) {
+      throw new Error('Solo un vendedor ambulante puede actualizar esta referencia.');
+    }
+    if (!cleanDescription || cleanDescription.length > 300) {
+      throw new Error('La referencia debe tener entre 1 y 300 caracteres.');
+    }
+
+    if (isSupabaseConfigured) {
+      await SupabaseService.updateVendorLocationDescription(user.id, cleanDescription);
+    }
+
+    setUser(current =>
+      current?.id === user.id
+        ? { ...current, vendorLocationDescription: cleanDescription }
+        : current
+    );
+    setUsers(current =>
+      current.map(existing =>
+        existing.id === user.id
+          ? { ...existing, vendorLocationDescription: cleanDescription }
+          : existing
+      )
+    );
+  };
+
   const deleteUser = async (userId: string) => {
     const targetUser = users.find(existing => existing.id === userId);
     if (!targetUser) {
@@ -517,6 +556,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         deleteAccount,
         updateUserStatus,
+        updateVendorLocationDescription,
         deleteUser,
         refreshUsers,
       }}

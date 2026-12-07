@@ -1,14 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { AlertTriangleIcon, LeafIcon, MailIcon, TrashIcon, UserIcon } from '../components/Icons';
 
 export default function AjustesCuenta() {
-  const { user, deleteAccount } = useAuth();
+  const { user, deleteAccount, updateVendorLocationDescription } = useAuth();
   const navigate = useNavigate();
   const [confirmText, setConfirmText] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [locationDescription, setLocationDescription] = useState(
+    user?.vendorLocationDescription || ''
+  );
+  const [locationSaving, setLocationSaving] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const [locationSuccess, setLocationSuccess] = useState('');
+
+  useEffect(() => {
+    setLocationDescription(user?.vendorLocationDescription || '');
+  }, [user?.id, user?.vendorLocationDescription]);
 
   if (!user) {
     return (
@@ -60,6 +70,31 @@ export default function AjustesCuenta() {
     navigate('/', { replace: true });
   }
 
+  async function handleSaveLocation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanDescription = locationDescription.trim();
+    if (!cleanDescription || cleanDescription.length > 300) {
+      setLocationError('Escribe una referencia de ubicación de hasta 300 caracteres.');
+      return;
+    }
+
+    setLocationSaving(true);
+    setLocationError('');
+    setLocationSuccess('');
+    try {
+      await updateVendorLocationDescription(cleanDescription);
+      setLocationSuccess('La referencia de tu puesto fue actualizada.');
+    } catch (saveError) {
+      setLocationError(
+        saveError instanceof Error
+          ? saveError.message
+          : 'No se pudo actualizar la referencia de ubicación.'
+      );
+    } finally {
+      setLocationSaving(false);
+    }
+  }
+
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
       <div className="mb-8">
@@ -97,6 +132,53 @@ export default function AjustesCuenta() {
           </div>
         </div>
       </section>
+
+      {user.role === 'vendedor' && user.vendorLocationType === 'ambulante' && (
+        <section className="bg-white border border-[#D8CCBC] rounded-2xl p-6 mb-6">
+          <h2 className="font-display text-xl font-bold text-[#2D1F12] mb-2">
+            Ubicación de tu puesto ambulante
+          </h2>
+          <p className="text-sm text-[#7A6050] mb-5">
+            Actualiza esta referencia cuando cambies de lugar. Será visible para los clientes.
+          </p>
+
+          {locationError && (
+            <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm p-3.5 rounded-xl mb-4">
+              {locationError}
+            </div>
+          )}
+          {locationSuccess && (
+            <div role="status" className="bg-green-50 border border-green-200 text-green-800 text-sm p-3.5 rounded-xl mb-4">
+              {locationSuccess}
+            </div>
+          )}
+
+          <form onSubmit={handleSaveLocation}>
+            <label className="block text-sm font-semibold text-[#4A3020] mb-1.5">
+              Referencia de ubicación *
+            </label>
+            <textarea
+              required
+              rows={3}
+              maxLength={300}
+              value={locationDescription}
+              onChange={event => setLocationDescription(event.target.value)}
+              placeholder="Ej. Plaza del Pan, a un lado de la iglesia."
+              className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A] resize-y"
+            />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-3">
+              <span className="text-xs text-[#7A6050]">{locationDescription.length}/300</span>
+              <button
+                type="submit"
+                disabled={locationSaving || !locationDescription.trim()}
+                className="bg-[#C45E1A] text-white px-5 py-2.5 rounded-xl font-bold text-sm hover:bg-[#A34D12] transition-colors disabled:opacity-50"
+              >
+                {locationSaving ? 'Guardando…' : 'Guardar ubicación'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       <section className="bg-white border border-red-200 rounded-2xl p-6">
         <div className="flex items-start gap-3 mb-4">

@@ -15,6 +15,7 @@ export type User = {
   producerType?: string;
   community?: string;
   vendorLocationType?: VendorLocationType;
+  vendorLocationDescription?: string;
   address?: string;
   latitude?: number;
   longitude?: number;
@@ -38,6 +39,7 @@ export type Producer = {
   type: string;
   community: string;
   vendorLocationType?: VendorLocationType;
+  vendorLocationDescription?: string;
   address?: string;
   latitude?: number;
   longitude?: number;

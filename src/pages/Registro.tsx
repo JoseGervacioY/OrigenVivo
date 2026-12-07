@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { AlertCircleIcon, LeafIcon, StoreIcon, UserIcon } from '../components/Icons';
 import PasswordField from '../components/PasswordField';
 import type { UserRole, VendorLocationType } from '../types';
-import { geocodeAddress } from '../lib/geoapify';
+import MapLocationPicker from '../components/MapLocationPicker';
+import { geocodeAddress, type Coordinates } from '../lib/geoapify';
 
 export default function Registro() {
   const { register } = useAuth();
@@ -21,7 +22,9 @@ export default function Registro() {
   const [producerType, setProducerType] = useState('');
   const [community, setCommunity] = useState('');
   const [vendorLocationType, setVendorLocationType] = useState<VendorLocationType | ''>('');
+  const [vendorLocationDescription, setVendorLocationDescription] = useState('');
   const [address, setAddress] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState<Coordinates | null>(null);
   const [description, setDescription] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
@@ -54,6 +57,8 @@ export default function Registro() {
           !producerType ||
           !community.trim() ||
         !vendorLocationType ||
+        (vendorLocationType === 'ambulante' &&
+          (!vendorLocationDescription.trim() || vendorLocationDescription.trim().length > 300)) ||
         (vendorLocationType === 'local_fisico' && !address.trim()) ||
           !description.trim() ||
           !profilePhoto))
@@ -68,7 +73,7 @@ export default function Registro() {
     try {
       const coordinates =
         role === 'vendedor' && vendorLocationType === 'local_fisico'
-          ? await geocodeAddress(`${address.trim()}, ${community.trim()}`)
+          ? selectedLocation || await geocodeAddress(`${address.trim()}, ${community.trim()}`)
           : undefined;
       const res = await register({
         name,
@@ -80,6 +85,10 @@ export default function Registro() {
         producerType: role === 'vendedor' ? producerType : undefined,
         community: role === 'vendedor' ? community : undefined,
         vendorLocationType: role === 'vendedor' ? vendorLocationType || undefined : undefined,
+        vendorLocationDescription:
+          role === 'vendedor' && vendorLocationType === 'ambulante'
+            ? vendorLocationDescription.trim()
+            : undefined,
         address: role === 'vendedor' && vendorLocationType === 'local_fisico' ? address.trim() : undefined,
         latitude: coordinates?.latitude,
         longitude: coordinates?.longitude,
@@ -299,6 +308,9 @@ export default function Registro() {
                     setVendorLocationType(
                       value === 'local_fisico' || value === 'ambulante' ? value : ''
                     );
+                    setSelectedLocation(null);
+                    setAddress('');
+                    setVendorLocationDescription('');
                   }}
                   className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
                 >
@@ -309,29 +321,61 @@ export default function Registro() {
               </div>
 
               {vendorLocationType === 'local_fisico' && (
-                <div>
-                  <label className="block text-sm font-semibold text-[#4A3020] mb-1">
-                    Dirección de tu local *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={address}
-                    onChange={e => setAddress(e.target.value)}
-                    placeholder="Calle, número, colonia y código postal"
-                    className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
-                  />
-                  <p className="text-xs text-[#7A6050] mt-1.5">
-                    Esta dirección será pública en el mapa para que tus clientes puedan encontrarte.
-                    No uses una dirección particular si no deseas hacerla pública.
-                  </p>
-                </div>
+                <>
+                  <div>
+                    <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                      Dirección exacta de tu local *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={address}
+                      onChange={event => {
+                        setAddress(event.target.value);
+                        setSelectedLocation(null);
+                      }}
+                      placeholder="Calle, número, colonia y código postal"
+                      className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                    />
+                    <p className="text-xs text-[#7A6050] mt-1.5">
+                      Esta dirección será pública en el mapa. No uses una dirección particular si no deseas hacerla pública.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-[#4A3020] mb-2">
+                      Marca la ubicación de tu local en el minimapa
+                    </label>
+                    <MapLocationPicker
+                      selectedLocation={selectedLocation}
+                      onSelectLocation={(coordinates, selectedAddress) => {
+                        setSelectedLocation(coordinates);
+                        if (selectedAddress !== undefined) {
+                          setAddress(selectedAddress);
+                        }
+                      }}
+                    />
+                  </div>
+                </>
               )}
 
               {vendorLocationType === 'ambulante' && (
-                <p className="bg-[#F0E9DF] text-[#4A3020] text-sm p-3 rounded-lg">
-                  Tu comunidad se mostrará como zona aproximada; no publicaremos una dirección exacta.
-                </p>
+                <div>
+                  <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                    ¿Dónde sueles instalarte o dónde estarás? *
+                  </label>
+                  <textarea
+                    required
+                    rows={2}
+                    maxLength={300}
+                    value={vendorLocationDescription}
+                    onChange={event => setVendorLocationDescription(event.target.value)}
+                    placeholder="Ej. Plaza del Pan, a un lado de la iglesia."
+                    className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A] resize-y"
+                  />
+                  <p className="text-xs text-[#7A6050] mt-1.5">
+                    Esta referencia será pública y podrás cambiarla desde Ajustes de cuenta cuando te muevas.
+                  </p>
+                </div>
               )}
 
               <div>

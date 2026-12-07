@@ -37,6 +37,11 @@ export default function Productores() {
                         : producer.community || 'Maravatío'}
                     </span>
                   </p>
+                  {producer.vendorLocationType === 'ambulante' && producer.vendorLocationDescription && (
+                    <p className="text-xs text-[#4A3020] mt-1">
+                      Referencia: {producer.vendorLocationDescription}
+                    </p>
+                  )}
                   <p className="text-sm text-[#4A3020] mt-2 leading-relaxed line-clamp-2">
                     {producer.description || 'Productor local registrado en la plataforma.'}
                   </p>

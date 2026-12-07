@@ -50,6 +50,11 @@ export default function PerfilProductor() {
             <LocationIcon className="w-4 h-4 text-[#C45E1A]" />
             <span>{producer.community}</span>
           </p>
+          {producer.vendorLocationType === 'ambulante' && producer.vendorLocationDescription && (
+            <p className="text-sm text-[#7A6050] mb-3">
+              Ubicación habitual o próxima: {producer.vendorLocationDescription}
+            </p>
+          )}
           <p className="text-[#4A3020] leading-relaxed mb-5">{producer.description}</p>
           <div className="flex flex-wrap gap-3">
             {producer.phone && (

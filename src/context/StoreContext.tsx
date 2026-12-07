@@ -294,6 +294,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         type: vendor.producerType || 'Productor Local',
         community: vendor.community || 'Maravatío, Michoacán',
         vendorLocationType: vendor.vendorLocationType,
+        vendorLocationDescription: vendor.vendorLocationDescription,
         address: vendor.address,
         latitude: vendor.latitude,
         longitude: vendor.longitude,
