@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { AlertCircleIcon, CheckCircleIcon, LocationIcon, MailIcon, PhoneIcon } from '../components/Icons';
+import { SupabaseService } from '../services/supabaseService';
 
 export default function Contacto() {
   const [form, setForm] = useState({ name: '', email: '', message: '' });
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
       setError('Por favor completa todos los campos.');
@@ -17,7 +19,19 @@ export default function Contacto() {
       return;
     }
     setError('');
-    setSent(true);
+    setSending(true);
+    try {
+      await SupabaseService.submitContactMessage(form);
+      setSent(true);
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : 'No se pudo guardar el mensaje. Inténtalo nuevamente.'
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -31,8 +45,10 @@ export default function Contacto() {
           {sent ? (
             <div className="text-center py-10">
               <CheckCircleIcon className="w-16 h-16 text-green-600 mx-auto mb-4" />
-              <h2 className="font-display text-2xl font-bold text-[#2D1F12] mb-2">¡Mensaje enviado!</h2>
-              <p className="text-[#7A6050]">Nos pondremos en contacto contigo pronto.</p>
+              <h2 className="font-display text-2xl font-bold text-[#2D1F12] mb-2">¡Mensaje guardado!</h2>
+              <p className="text-[#7A6050]">
+                El equipo de Origen Vivo podrá consultarlo desde el panel administrativo.
+              </p>
               <button
                 onClick={() => { setSent(false); setForm({ name: '', email: '', message: '' }); }}
                 className="mt-6 border border-[#D8CCBC] text-[#4A3020] px-6 py-2 rounded-lg hover:bg-[#E8DDD0] transition-colors font-medium"
@@ -56,6 +72,8 @@ export default function Contacto() {
                   value={form.name}
                   onChange={e => setForm({ ...form, name: e.target.value })}
                   placeholder="Nombre completo"
+                  maxLength={120}
+                  disabled={sending}
                   className="w-full border border-[#D8CCBC] rounded-lg px-4 py-3 text-[#2D1F12] focus:outline-none focus:ring-2 focus:ring-[#C45E1A] text-base"
                 />
               </div>
@@ -66,6 +84,8 @@ export default function Contacto() {
                   value={form.email}
                   onChange={e => setForm({ ...form, email: e.target.value })}
                   placeholder="tu@correo.com"
+                  maxLength={320}
+                  disabled={sending}
                   className="w-full border border-[#D8CCBC] rounded-lg px-4 py-3 text-[#2D1F12] focus:outline-none focus:ring-2 focus:ring-[#C45E1A] text-base"
                 />
               </div>
@@ -76,14 +96,17 @@ export default function Contacto() {
                   onChange={e => setForm({ ...form, message: e.target.value })}
                   placeholder="Escribe tu mensaje aquí..."
                   rows={5}
+                  maxLength={5000}
+                  disabled={sending}
                   className="w-full border border-[#D8CCBC] rounded-lg px-4 py-3 text-[#2D1F12] focus:outline-none focus:ring-2 focus:ring-[#C45E1A] resize-none text-base"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full bg-[#C45E1A] text-white py-4 rounded-xl font-bold text-lg hover:bg-[#A34D12] transition-colors"
+                disabled={sending}
+                className="w-full bg-[#C45E1A] text-white py-4 rounded-xl font-bold text-lg hover:bg-[#A34D12] transition-colors disabled:opacity-60 disabled:cursor-wait"
               >
-                Enviar mensaje
+                {sending ? 'Guardando mensaje...' : 'Enviar mensaje'}
               </button>
             </form>
           )}

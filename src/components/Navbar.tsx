@@ -8,6 +8,7 @@ const links = [
   { to: '/', label: 'Inicio' },
   { to: '/catalogo', label: 'Productos' },
   { to: '/productores', label: 'Productores' },
+  { to: '/ubicaciones', label: 'Ubicaciones' },
   { to: '/categorias', label: 'Categorías' },
   { to: '/nosotros', label: 'Nosotros' },
   { to: '/contacto', label: 'Contacto' },

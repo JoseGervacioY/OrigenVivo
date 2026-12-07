@@ -41,6 +41,24 @@ export default function AprobacionVendedores() {
     }
   }
 
+  async function handleDelete(vendorId: string, name: string) {
+    if (!window.confirm(`¿Eliminar definitivamente la cuenta de ${name}? Se borrarán su perfil y acceso a Origen Vivo. Esta acción no se puede deshacer.`)) {
+      return;
+    }
+
+    setProcessingVendorId(vendorId);
+    setErrorMessage('');
+    setSuccessMessage('');
+    try {
+      await deleteVendor(vendorId);
+      setSuccessMessage(`La cuenta de "${name}" fue eliminada.`);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'No se pudo eliminar la cuenta.');
+    } finally {
+      setProcessingVendorId(null);
+    }
+  }
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
@@ -245,13 +263,11 @@ export default function AprobacionVendedores() {
                   )}
 
                   <button
-                    onClick={() => {
-                      if (window.confirm(`¿Eliminar definitivamente a ${vendor.name}?`)) {
-                        deleteVendor(vendor.id);
-                      }
-                    }}
-                    className="text-[#7A6050] hover:text-red-600 p-2 text-xs transition-colors"
+                    disabled={processingVendorId === vendor.id}
+                    onClick={() => handleDelete(vendor.id, vendor.name)}
+                    className="text-[#7A6050] hover:text-red-600 p-2 text-xs transition-colors disabled:opacity-50"
                     title="Eliminar usuario"
+                    aria-label={`Eliminar cuenta de ${vendor.name}`}
                   >
                     <TrashIcon className="w-4 h-4" />
                   </button>

@@ -9,6 +9,7 @@ import Catalogo from './pages/Catalogo';
 import Categorias from './pages/Categorias';
 import ProductoDetalle from './pages/ProductoDetalle';
 import Productores from './pages/Productores';
+import Ubicaciones from './pages/Ubicaciones';
 import PerfilProductor from './pages/PerfilProductor';
 import Nosotros from './pages/Nosotros';
 import Contacto from './pages/Contacto';
@@ -22,6 +23,8 @@ import HistorialCompras from './pages/comprador/HistorialCompras';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AprobacionVendedores from './pages/admin/AprobacionVendedores';
 import GestionProductos from './pages/admin/GestionProductos';
+import MensajesContacto from './pages/admin/MensajesContacto';
+import UsuariosRegistrados from './pages/admin/UsuariosRegistrados';
 
 // Vistas de productor / vendedor
 import MisProductos from './pages/vendedor/MisProductos';
@@ -37,6 +40,7 @@ export const router = createBrowserRouter([
       { path: 'categorias', Component: Categorias },
       { path: 'producto/:id', Component: ProductoDetalle },
       { path: 'productores', Component: Productores },
+      { path: 'ubicaciones', Component: Ubicaciones },
       { path: 'productor/:id', Component: PerfilProductor },
       { path: 'nosotros', Component: Nosotros },
       { path: 'contacto', Component: Contacto },
@@ -56,6 +60,8 @@ export const router = createBrowserRouter([
     Component: AdminLayout,
     children: [
       { index: true, Component: AdminDashboard },
+      { path: 'usuarios', Component: UsuariosRegistrados },
+      { path: 'mensajes', Component: MensajesContacto },
       { path: 'vendedores', Component: AprobacionVendedores },
       { path: 'productores', Component: AprobacionVendedores },
       { path: 'productos', Component: GestionProductos },

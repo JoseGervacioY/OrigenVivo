@@ -29,7 +29,13 @@ export default function Productores() {
                   <p className="text-[#C45E1A] font-semibold text-sm">{producer.producerType || 'Artesano / Productor'}</p>
                   <p className="text-xs text-[#7A6050] mt-1 flex items-center gap-1">
                     <LocationIcon className="w-3.5 h-3.5 text-[#C45E1A]" />
-                    <span>{producer.community || 'Maravatío'}</span>
+                    <span>
+                      {producer.vendorLocationType === 'local_fisico'
+                        ? `Local físico · ${producer.community || 'Maravatío'}`
+                        : producer.vendorLocationType === 'ambulante'
+                        ? `Puesto ambulante · ${producer.community || 'Maravatío'}`
+                        : producer.community || 'Maravatío'}
+                    </span>
                   </p>
                   <p className="text-sm text-[#4A3020] mt-2 leading-relaxed line-clamp-2">
                     {producer.description || 'Productor local registrado en la plataforma.'}

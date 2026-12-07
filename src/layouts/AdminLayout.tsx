@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
-import { ChartIcon, ClockIcon, LeafIcon, LogOutIcon, PackageIcon, UsersIcon } from '../components/Icons';
+import { ChartIcon, ClockIcon, LeafIcon, LogOutIcon, MailIcon, PackageIcon, UsersIcon } from '../components/Icons';
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
@@ -32,6 +32,8 @@ export default function AdminLayout() {
 
   const navLinks = [
     { to: '/admin', label: 'Panel General', icon: ChartIcon, end: true },
+    { to: '/admin/usuarios', label: 'Usuarios Registrados', icon: UsersIcon },
+    { to: '/admin/mensajes', label: 'Mensajes de Contacto', icon: MailIcon },
     {
       to: '/admin/vendedores',
       label: 'Aprobar Vendedores',

@@ -107,7 +107,10 @@ export default function AdminDashboard() {
           </p>
         </Link>
 
-        <div className="bg-white border border-[#D8CCBC] rounded-2xl p-6 flex flex-col justify-between">
+        <Link
+          to="/admin/usuarios"
+          className="bg-white border border-[#D8CCBC] rounded-2xl p-6 flex flex-col justify-between hover:shadow-md transition-shadow group"
+        >
           <div>
             <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center mb-3">
               <UsersIcon className="w-5 h-5" />
@@ -119,8 +122,10 @@ export default function AdminDashboard() {
               {clientsCount}
             </p>
           </div>
-          <p className="text-xs text-[#7A6050] mt-4">Usuarios registrados en la plataforma</p>
-        </div>
+          <p className="text-xs text-[#C45E1A] mt-4 font-semibold group-hover:underline">
+            Ver usuarios registrados →
+          </p>
+        </Link>
       </div>
 
       {/* Control Rápido */}

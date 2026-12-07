@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { User, UserRole, VendorStatus } from '../types';
+import type { User, UserRole, VendorLocationType, VendorStatus } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseService } from '../services/supabaseService';
 
@@ -12,6 +12,10 @@ interface RegisterData {
   businessName?: string;
   producerType?: string;
   community?: string;
+  vendorLocationType?: VendorLocationType;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
   description?: string;
   profilePhoto?: File;
 }
@@ -295,6 +299,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       (!data.businessName?.trim() ||
         !data.producerType?.trim() ||
         !data.community?.trim() ||
+        !data.vendorLocationType ||
+        (data.vendorLocationType === 'local_fisico' &&
+          (!data.address?.trim() ||
+            !Number.isFinite(data.latitude) ||
+            !Number.isFinite(data.longitude))) ||
         !data.description?.trim() ||
         !data.profilePhoto)
     ) {
@@ -320,6 +329,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               businessName: data.businessName?.trim() || null,
               producerType: data.producerType?.trim() || 'Artesana / Artesano',
               community: data.community?.trim() || 'Maravatío, Michoacán',
+              vendorLocationType: data.vendorLocationType || null,
+              address: data.address?.trim() || null,
+              latitude: data.latitude ?? null,
+              longitude: data.longitude ?? null,
               description: data.description?.trim() || null,
             },
           },
@@ -363,6 +376,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             businessName: data.businessName?.trim(),
             producerType: data.producerType?.trim(),
             community: data.community?.trim(),
+            vendorLocationType: data.vendorLocationType,
+            address: data.address?.trim(),
+            latitude: data.latitude,
+            longitude: data.longitude,
             description: data.description?.trim(),
             image: uploadedImage,
             vendorStatus: data.role === 'vendedor' ? 'pendiente' : undefined,
@@ -402,6 +419,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       businessName: data.businessName?.trim(),
       producerType: data.producerType?.trim() || 'Artesano / Productor',
       community: data.community?.trim() || 'Maravatío, Michoacán',
+      vendorLocationType: data.vendorLocationType,
+      address: data.address?.trim(),
+      latitude: data.latitude,
+      longitude: data.longitude,
       description: data.description?.trim() || '',
       vendorStatus: data.role === 'vendedor' ? 'pendiente' : undefined,
       createdAt: new Date().toISOString(),
@@ -437,10 +458,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const { error: rpcError } = await supabase.rpc('delete_own_account');
 
         if (rpcError) {
-          const deletedProfile = await SupabaseService.deleteProfile(user.id);
-          if (!deletedProfile) {
-            return { success: false, message: rpcError.message || 'No se pudo eliminar la cuenta.' };
-          }
+          return { success: false, message: `No se pudo eliminar la cuenta: ${rpcError.message}` };
         }
         await supabase.auth.signOut();
       } catch (err: unknown) {
@@ -476,13 +494,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const deleteUser = async (userId: string) => {
+    const targetUser = users.find(existing => existing.id === userId);
+    if (!targetUser) {
+      throw new Error('No se encontró el usuario que deseas eliminar.');
+    }
+    if (userId === user?.id || userId === defaultAdmin.id) {
+      throw new Error('No puedes eliminar la cuenta con la que tienes activa la sesión.');
+    }
+
     if (isSupabaseConfigured) {
-      await SupabaseService.deleteProfile(userId);
+      await SupabaseService.deleteUserAccount(userId);
     }
+
     setUsers(prev => prev.filter(u => u.id !== userId));
-    if (user && user.id === userId) {
-      setUser(null);
-    }
+    setPasswords(prev => {
+      const next = { ...prev };
+      delete next[targetUser.email.toLowerCase()];
+      return next;
+    });
   };
 
   return (

@@ -59,6 +59,11 @@ create table if not exists public.profiles (
   business_name text,
   producer_type text default 'Artesana / Artesano',
   community text default 'Maravatío, Michoacán',
+  vendor_location_type text check (vendor_location_type in ('local_fisico', 'ambulante')),
+  address text,
+  latitude double precision,
+  longitude double precision,
+  check ((latitude is null) = (longitude is null)),
   description text,
   image_url text,
   vendor_status text check (vendor_status in ('pendiente', 'aprobado', 'rechazado')),
@@ -216,6 +221,10 @@ begin
     business_name,
     producer_type,
     community,
+    vendor_location_type,
+    address,
+    latitude,
+    longitude,
     description,
     vendor_status
   ) values (
@@ -227,6 +236,10 @@ begin
     new.raw_user_meta_data->>'businessName',
     new.raw_user_meta_data->>'producerType',
     new.raw_user_meta_data->>'community',
+    new.raw_user_meta_data->>'vendorLocationType',
+    new.raw_user_meta_data->>'address',
+    nullif(new.raw_user_meta_data->>'latitude', '')::double precision,
+    nullif(new.raw_user_meta_data->>'longitude', '')::double precision,
     new.raw_user_meta_data->>'description',
     case 
       when assigned_role = 'vendedor' then 'pendiente'
@@ -308,9 +321,19 @@ create table if not exists public.order_items (
   unit_price numeric(10, 2) not null check (unit_price >= 0)
 );
 
+-- Mensajes enviados desde el formulario público de contacto.
+create table if not exists public.contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 120),
+  email text not null check (char_length(btrim(email)) between 3 and 320),
+  message text not null check (char_length(btrim(message)) between 1 and 5000),
+  created_at timestamp with time zone not null default now()
+);
+
 create index if not exists idx_orders_buyer on public.orders(buyer_id);
 create index if not exists idx_order_items_order on public.order_items(order_id);
 create index if not exists idx_order_items_product on public.order_items(product_id);
+create index if not exists idx_contact_messages_created_at on public.contact_messages(created_at desc);
 
 -- ==============================================================================
 -- 9. HABILITACIÓN DE ROW LEVEL SECURITY (RLS) EN TODAS LAS TABLAS
@@ -320,6 +343,7 @@ alter table public.categories enable row level security;
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
+alter table public.contact_messages enable row level security;
 
 -- Permite a un usuario eliminar únicamente su propia cuenta y su perfil.
 create or replace function public.delete_own_account()
@@ -342,6 +366,60 @@ $$;
 
 revoke all on function public.delete_own_account() from public;
 grant execute on function public.delete_own_account() to authenticated;
+
+-- Permite a un administrador eliminar por completo otra cuenta, sin borrar su propia sesión ni al último administrador.
+create or replace function public.delete_user_by_admin(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  target_role text;
+  admin_count integer;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Se requiere una cuenta de administrador para eliminar usuarios';
+  end if;
+
+  if p_user_id is null then
+    raise exception 'Se debe especificar la cuenta que se desea eliminar';
+  end if;
+
+  if p_user_id = auth.uid() then
+    raise exception 'No puedes eliminar la cuenta con la que tienes activa la sesión';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('public.delete_user_by_admin')::bigint);
+
+  select role into target_role
+  from public.profiles
+  where id = p_user_id;
+
+  if target_role is null then
+    raise exception 'No se encontró el perfil de la cuenta que se desea eliminar';
+  end if;
+
+  if target_role = 'admin' then
+    select count(*) into admin_count
+    from public.profiles
+    where role = 'admin';
+
+    if admin_count <= 1 then
+      raise exception 'No se puede eliminar al último administrador';
+    end if;
+  end if;
+
+  delete from auth.users where id = p_user_id;
+  if not found then
+    raise exception 'No se encontró la cuenta de autenticación que se desea eliminar';
+  end if;
+end;
+$$;
+
+revoke all on function public.delete_user_by_admin(uuid) from public;
+grant execute on function public.delete_user_by_admin(uuid) to authenticated;
+notify pgrst, 'reload schema';
 
 -- ==============================================================================
 -- 10. POLÍTICAS RLS DETALLADAS: PROFILES
@@ -400,6 +478,25 @@ create policy "Solo admin puede actualizar categorias"
 create policy "Solo admin puede eliminar categorias"
   on public.categories for delete
   using (public.is_admin());
+
+-- Los visitantes pueden enviar mensajes; solo administradores pueden consultarlos.
+drop policy if exists "Cualquiera puede enviar mensajes de contacto" on public.contact_messages;
+drop policy if exists "Solo administradores pueden ver mensajes de contacto" on public.contact_messages;
+create policy "Cualquiera puede enviar mensajes de contacto"
+  on public.contact_messages for insert
+  to anon, authenticated
+  with check (
+    char_length(btrim(name)) between 1 and 120
+    and char_length(btrim(email)) between 3 and 320
+    and char_length(btrim(message)) between 1 and 5000
+  );
+create policy "Solo administradores pueden ver mensajes de contacto"
+  on public.contact_messages for select
+  to authenticated
+  using (public.is_admin());
+revoke all on table public.contact_messages from anon, authenticated;
+grant insert on table public.contact_messages to anon, authenticated;
+grant select on table public.contact_messages to authenticated;
 
 -- ==============================================================================
 -- 12. POLÍTICAS RLS DETALLADAS: PRODUCTS

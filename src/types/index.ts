@@ -2,6 +2,8 @@ export type UserRole = 'admin' | 'vendedor' | 'cliente';
 
 export type VendorStatus = 'pendiente' | 'aprobado' | 'rechazado';
 
+export type VendorLocationType = 'local_fisico' | 'ambulante';
+
 export type User = {
   id: string;
   name: string;
@@ -12,6 +14,10 @@ export type User = {
   businessName?: string;
   producerType?: string;
   community?: string;
+  vendorLocationType?: VendorLocationType;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
   description?: string;
   image?: string;
   vendorStatus?: VendorStatus;
@@ -31,6 +37,10 @@ export type Producer = {
   name: string;
   type: string;
   community: string;
+  vendorLocationType?: VendorLocationType;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
   description: string;
   image?: string;
   phone: string;

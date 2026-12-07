@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { AlertCircleIcon, LeafIcon, StoreIcon, UserIcon } from '../components/Icons';
 import PasswordField from '../components/PasswordField';
-import type { UserRole } from '../types';
+import type { UserRole, VendorLocationType } from '../types';
+import { geocodeAddress } from '../lib/geoapify';
 
 export default function Registro() {
   const { register } = useAuth();
@@ -19,6 +20,8 @@ export default function Registro() {
   const [businessName, setBusinessName] = useState('');
   const [producerType, setProducerType] = useState('');
   const [community, setCommunity] = useState('');
+  const [vendorLocationType, setVendorLocationType] = useState<VendorLocationType | ''>('');
+  const [address, setAddress] = useState('');
   const [description, setDescription] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
@@ -50,6 +53,8 @@ export default function Registro() {
         (!businessName.trim() ||
           !producerType ||
           !community.trim() ||
+        !vendorLocationType ||
+        (vendorLocationType === 'local_fisico' && !address.trim()) ||
           !description.trim() ||
           !profilePhoto))
     ) {
@@ -60,35 +65,51 @@ export default function Registro() {
     setLoading(true);
     setError('');
 
-    const res = await register({
-      name,
-      email,
-      password,
-      role,
-      phone,
-      businessName: role === 'vendedor' ? businessName : undefined,
-      producerType: role === 'vendedor' ? producerType : undefined,
-      community: role === 'vendedor' ? community : undefined,
-      description: role === 'vendedor' ? description : undefined,
-      profilePhoto: role === 'vendedor' ? profilePhoto || undefined : undefined,
-    });
+    try {
+      const coordinates =
+        role === 'vendedor' && vendorLocationType === 'local_fisico'
+          ? await geocodeAddress(`${address.trim()}, ${community.trim()}`)
+          : undefined;
+      const res = await register({
+        name,
+        email,
+        password,
+        role,
+        phone,
+        businessName: role === 'vendedor' ? businessName : undefined,
+        producerType: role === 'vendedor' ? producerType : undefined,
+        community: role === 'vendedor' ? community : undefined,
+        vendorLocationType: role === 'vendedor' ? vendorLocationType || undefined : undefined,
+        address: role === 'vendedor' && vendorLocationType === 'local_fisico' ? address.trim() : undefined,
+        latitude: coordinates?.latitude,
+        longitude: coordinates?.longitude,
+        description: role === 'vendedor' ? description : undefined,
+        profilePhoto: role === 'vendedor' ? profilePhoto || undefined : undefined,
+      });
 
-    setLoading(false);
+      if (res.confirmationRequired) {
+        setSuccessMessage(res.message || 'Revisa tu correo para confirmar el registro.');
+        return;
+      }
 
-    if (res.confirmationRequired) {
-      setSuccessMessage(res.message || 'Revisa tu correo para confirmar el registro.');
-      return;
-    }
+      if (!res.success) {
+        setError(res.message || 'Error al registrar la cuenta.');
+        return;
+      }
 
-    if (!res.success) {
-      setError(res.message || 'Error al registrar la cuenta.');
-      return;
-    }
-
-    if (role === 'vendedor') {
-      navigate('/vendedor/productos');
-    } else {
-      navigate('/catalogo');
+      if (role === 'vendedor') {
+        navigate('/vendedor/productos');
+      } else {
+        navigate('/catalogo');
+      }
+    } catch (registrationError) {
+      setError(
+        registrationError instanceof Error
+          ? registrationError.message
+          : 'No se pudo verificar la ubicación del local.'
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -268,6 +289,53 @@ export default function Registro() {
 
               <div>
                 <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                  ¿Cómo vendes tus productos? *
+                </label>
+                <select
+                  required
+                  value={vendorLocationType}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setVendorLocationType(
+                      value === 'local_fisico' || value === 'ambulante' ? value : ''
+                    );
+                  }}
+                  className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] bg-white outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                >
+                  <option value="">Selecciona el tipo de ubicación</option>
+                  <option value="local_fisico">Tengo un local físico</option>
+                  <option value="ambulante">Soy puesto ambulante</option>
+                </select>
+              </div>
+
+              {vendorLocationType === 'local_fisico' && (
+                <div>
+                  <label className="block text-sm font-semibold text-[#4A3020] mb-1">
+                    Dirección de tu local *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={e => setAddress(e.target.value)}
+                    placeholder="Calle, número, colonia y código postal"
+                    className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
+                  />
+                  <p className="text-xs text-[#7A6050] mt-1.5">
+                    Esta dirección será pública en el mapa para que tus clientes puedan encontrarte.
+                    No uses una dirección particular si no deseas hacerla pública.
+                  </p>
+                </div>
+              )}
+
+              {vendorLocationType === 'ambulante' && (
+                <p className="bg-[#F0E9DF] text-[#4A3020] text-sm p-3 rounded-lg">
+                  Tu comunidad se mostrará como zona aproximada; no publicaremos una dirección exacta.
+                </p>
+              )}
+
+              <div>
+                <label className="block text-sm font-semibold text-[#4A3020] mb-1">
                   Breve descripción de tus productos o trayectoria *
                 </label>
                 <textarea
@@ -334,7 +402,9 @@ export default function Registro() {
             className="w-full bg-[#C45E1A] text-white py-3.5 rounded-xl font-bold hover:bg-[#A34D12] transition-colors mt-4 disabled:opacity-50"
           >
             {loading
-              ? 'Creando cuenta...'
+              ? role === 'vendedor' && vendorLocationType === 'local_fisico'
+                ? 'Verificando dirección...'
+                : 'Creando cuenta...'
               : role === 'vendedor'
               ? 'Enviar solicitud de productor'
               : 'Registrarme como cliente'}

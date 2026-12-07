@@ -1,5 +1,12 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import type { Category, Product, SimulatedOrder, User, VendorStatus } from '../types';
+import type {
+  Category,
+  Product,
+  SimulatedOrder,
+  User,
+  VendorLocationType,
+  VendorStatus,
+} from '../types';
 
 export interface DatabaseProfile {
   id: string;
@@ -10,6 +17,10 @@ export interface DatabaseProfile {
   business_name?: string | null;
   producer_type?: string | null;
   community?: string | null;
+  vendor_location_type?: VendorLocationType | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   description?: string | null;
   image_url?: string | null;
   vendor_status?: VendorStatus | null;
@@ -65,6 +76,22 @@ export interface DatabaseOrder {
   order_items: DatabaseOrderItem[];
 }
 
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  createdAt: string;
+}
+
+interface DatabaseContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  created_at: string;
+}
+
 // Convertidor de BD a Modelo Frontend User
 export function mapProfileToUser(p: DatabaseProfile): User {
   return {
@@ -76,6 +103,10 @@ export function mapProfileToUser(p: DatabaseProfile): User {
     businessName: p.business_name || undefined,
     producerType: p.producer_type || 'Artesana / Artesano',
     community: p.community || 'Maravatío, Michoacán',
+    vendorLocationType: p.vendor_location_type || undefined,
+    address: p.address || undefined,
+    latitude: p.latitude ?? undefined,
+    longitude: p.longitude ?? undefined,
     description: p.description || undefined,
     image: p.image_url || undefined,
     vendorStatus: p.vendor_status || undefined,
@@ -122,6 +153,49 @@ function mapDatabaseOrder(order: DatabaseOrder): SimulatedOrder {
 }
 
 export const SupabaseService = {
+  async submitContactMessage(input: {
+    name: string;
+    email: string;
+    message: string;
+  }): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('El formulario no está conectado a Supabase y no puede guardar el mensaje.');
+    }
+
+    const { error } = await supabase.from('contact_messages').insert({
+      name: input.name.trim(),
+      email: input.email.trim(),
+      message: input.message.trim(),
+    });
+
+    if (error) {
+      throw new Error(`No se pudo guardar el mensaje: ${error.message}`);
+    }
+  },
+
+  async getContactMessages(): Promise<ContactMessage[]> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para consultar los mensajes.');
+    }
+
+    const { data, error } = await supabase
+      .from('contact_messages')
+      .select('id, name, email, message, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`No se pudieron cargar los mensajes: ${error.message}`);
+    }
+
+    return ((data || []) as DatabaseContactMessage[]).map(message => ({
+      id: message.id,
+      name: message.name,
+      email: message.email,
+      message: message.message,
+      createdAt: message.created_at,
+    }));
+  },
+
   // ==========================================
   // AUTENTICACIÓN Y PERFILES
   // ==========================================
@@ -168,14 +242,22 @@ export const SupabaseService = {
     }
   },
 
-  async deleteProfile(userId: string): Promise<boolean> {
-    if (!isSupabaseConfigured) return false;
-    const { error } = await supabase
-      .from('profiles')
-      .delete()
-      .eq('id', userId);
+  async deleteUserAccount(userId: string): Promise<void> {
+    if (!isSupabaseConfigured) {
+      throw new Error('Supabase no está configurado para eliminar cuentas.');
+    }
 
-    return !error;
+    const { error } = await supabase.rpc('delete_user_by_admin', {
+      p_user_id: userId,
+    });
+    if (error) {
+      if (error.code === 'PGRST202') {
+        throw new Error(
+          'Supabase aún no reconoce la función para eliminar cuentas. Ejecuta docs/admin_delete_user_migration.sql en el SQL Editor de Supabase y vuelve a intentarlo.'
+        );
+      }
+      throw new Error(`No se pudo eliminar la cuenta: ${error.message}`);
+    }
   },
 
   // ==========================================
