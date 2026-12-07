@@ -74,6 +74,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const currentUserId = user?.id;
   const [users, setUsers] = useState<User[]>(() => {
+    if (isSupabaseConfigured) return [];
+
     try {
       const stored = localStorage.getItem(STORAGE_USERS);
       if (stored) {
@@ -102,16 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!isSupabaseConfigured) return;
     try {
       const dbProfiles = await SupabaseService.getAllProfiles();
-      if (dbProfiles && dbProfiles.length > 0) {
-        setUsers(prev => {
-          // Merge db profiles with local admin if needed
-          const merged = [...dbProfiles];
-          if (!merged.some(u => u.email === defaultAdmin.email)) {
-            merged.push(defaultAdmin);
-          }
-          return merged;
-        });
-      }
+      setUsers(dbProfiles);
     } catch (err) {
       console.warn('Error al sincronizar perfiles de Supabase:', err);
     }

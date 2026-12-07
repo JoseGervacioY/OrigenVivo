@@ -218,7 +218,12 @@ export const SupabaseService = {
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (error || !data) return [];
+    if (error) {
+      throw new Error(`No se pudieron cargar los perfiles de Supabase: ${error.message}`);
+    }
+    if (!data) {
+      throw new Error('Supabase no devolvió los perfiles registrados.');
+    }
     return (data as DatabaseProfile[]).map(mapProfileToUser);
   },
 
