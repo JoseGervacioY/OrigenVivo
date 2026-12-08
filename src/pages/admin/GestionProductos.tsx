@@ -38,8 +38,9 @@ export default function GestionProductos() {
       </div>
 
       {/* Tabla de Productos */}
-      <div className="bg-white border border-[#D8CCBC] rounded-2xl overflow-hidden shadow-sm">
-        <table className="w-full text-sm">
+      <div className="bg-white border border-[#D8CCBC] rounded-2xl shadow-sm">
+        <div className="overflow-x-auto rounded-2xl">
+        <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-[#FAF6F0] border-b border-[#D8CCBC] text-[#7A6050]">
             <tr>
               <th className="text-left py-3.5 px-4 font-semibold">Producto</th>
@@ -120,6 +121,7 @@ export default function GestionProductos() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Modal Confirmar Eliminar */}

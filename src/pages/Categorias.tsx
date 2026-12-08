@@ -16,19 +16,19 @@ export default function Categorias() {
           const catProducts = getProductsByCategory(cat.id);
           return (
             <div key={cat.id} id={cat.id} className="scroll-mt-20">
-              <div className="flex items-center justify-between mb-5">
-                <div className="flex items-center gap-3.5">
+              <div className="flex flex-col items-start gap-4 mb-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3.5">
                   <div className="w-12 h-12 rounded-xl bg-[#FAF6F0] border border-[#D8CCBC] flex items-center justify-center text-[#C45E1A] flex-shrink-0">
                     <CategoryIcon id={cat.id} className="w-6 h-6" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h2 className="font-display text-2xl font-bold text-[#2D1F12]">{cat.name}</h2>
                     <p className="text-sm text-[#7A6050]">{cat.description}</p>
                   </div>
                 </div>
                 <Link
                   to="/catalogo"
-                  className="bg-[#C45E1A] text-white px-5 py-2 rounded-lg font-semibold text-sm hover:bg-[#A34D12] transition-colors whitespace-nowrap"
+                  className="block w-full text-center bg-[#C45E1A] text-white px-5 py-2 rounded-lg font-semibold text-sm hover:bg-[#A34D12] transition-colors whitespace-nowrap sm:w-auto"
                 >
                   Ver productos
                 </Link>

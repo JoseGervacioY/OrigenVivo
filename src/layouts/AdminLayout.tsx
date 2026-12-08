@@ -44,8 +44,8 @@ export default function AdminLayout() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6F0]">
-      <aside className="w-64 bg-[#2D1F12] text-white flex-shrink-0 min-h-screen p-5 flex flex-col justify-between">
+    <div className="flex min-h-screen flex-col bg-[#FAF6F0] lg:flex-row">
+      <aside className="w-full bg-[#2D1F12] text-white p-4 flex flex-col justify-between sm:p-5 lg:w-64 lg:flex-shrink-0 lg:min-h-screen">
         <div>
           <div className="mb-8 px-2">
             <div className="flex items-center gap-2.5 mb-1">
@@ -110,7 +110,7 @@ export default function AdminLayout() {
         </div>
       </aside>
 
-      <main className="flex-1 p-8 overflow-auto">
+      <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
     </div>

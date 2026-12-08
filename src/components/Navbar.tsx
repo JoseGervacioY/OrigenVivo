@@ -32,7 +32,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden xl:flex items-center gap-1">
           {links.map(link => (
             <Link
               key={link.to}
@@ -49,7 +49,7 @@ export default function Navbar() {
         </nav>
 
         {/* Acciones de usuario y carrito */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden xl:flex items-center gap-3">
           {/* Botón Carrito: Exclusivo para usuario comprador con sesión iniciada */}
           {isBuyer && (
             <Link
@@ -148,17 +148,7 @@ export default function Navbar() {
         </div>
 
         {/* Mobile menu and cart button */}
-        <div className="flex md:hidden items-center gap-2">
-          {/* Carrito móvil: Solo para comprador con sesión iniciada */}
-          {isBuyer && (
-            <Link
-              to="/comprador/compras"
-              onClick={() => setOpen(false)}
-              className="block w-full text-center border border-[#D8CCBC] text-[#4A3020] py-2.5 rounded-lg font-semibold text-sm mb-2"
-            >
-              Historial de compras
-            </Link>
-          )}
+        <div className="flex xl:hidden items-center gap-2">
           {isBuyer && (
             <Link
               to="/carrito"
@@ -194,7 +184,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="md:hidden bg-white border-t border-[#D8CCBC] px-4 pb-4">
+        <div className="xl:hidden bg-white border-t border-[#D8CCBC] px-4 pb-4">
           <nav className="space-y-1 py-2">
             {links.map(link => (
               <Link
@@ -238,6 +228,15 @@ export default function Navbar() {
                     className="block w-full text-center bg-[#C45E1A] text-white py-2.5 rounded-lg font-semibold text-sm mb-2"
                   >
                     Panel de Mis Productos
+                  </Link>
+                )}
+                {isBuyer && (
+                  <Link
+                    to="/comprador/compras"
+                    onClick={() => setOpen(false)}
+                    className="block w-full text-center border border-[#D8CCBC] text-[#4A3020] py-2.5 rounded-lg font-semibold text-sm mb-2"
+                  >
+                    Historial de compras
                   </Link>
                 )}
                 {isBuyer && (
