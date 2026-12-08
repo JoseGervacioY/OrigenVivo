@@ -39,8 +39,6 @@ function readSettings(): AccessibilitySettings {
 export default function AccessibilityMenu() {
   const [settings, setSettings] = useState(readSettings);
   const [open, setOpen] = useState(false);
-  const [isReading, setIsReading] = useState(false);
-  const [status, setStatus] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -73,52 +71,11 @@ export default function AccessibilityMenu() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open]);
 
-  useEffect(
-    () => () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    },
-    []
-  );
-
   const updateFontScale = (change: number) => {
     setSettings(current => ({
       ...current,
       fontScale: Math.min(150, Math.max(90, current.fontScale + change)),
     }));
-  };
-
-  const toggleReading = () => {
-    if (!('speechSynthesis' in window)) {
-      setStatus('La lectura en voz alta no está disponible en este navegador.');
-      return;
-    }
-
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
-      setIsReading(false);
-      setStatus('Lectura detenida.');
-      return;
-    }
-
-    const text = document.querySelector('main')?.textContent?.replace(/\s+/g, ' ').trim();
-    if (!text) {
-      setStatus('No se encontró contenido para leer en esta página.');
-      return;
-    }
-
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'es-MX';
-    utterance.onend = () => setIsReading(false);
-    utterance.onerror = () => {
-      setIsReading(false);
-      setStatus('El navegador no pudo reproducir la lectura.');
-    };
-
-    setStatus('');
-    setIsReading(true);
-    window.speechSynthesis.speak(utterance);
   };
 
   return (
@@ -224,25 +181,6 @@ export default function AccessibilityMenu() {
             </button>
           </div>
 
-          <div className="border-t border-[#F0E9DF] pt-4">
-            <button
-              type="button"
-              onClick={toggleReading}
-              className="w-full rounded-lg bg-[#6B3F1F] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#4A3020] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C45E1A]"
-              aria-pressed={isReading}
-            >
-              {isReading ? 'Detener lectura en voz alta' : 'Leer contenido en voz alta'}
-            </button>
-            {status && (
-              <p role="status" className="mt-2 text-xs text-[#7A6050]">
-                {status}
-              </p>
-            )}
-            <p className="mt-3 text-xs leading-relaxed text-[#7A6050]">
-              TalkBack se activa desde la configuración de accesibilidad del dispositivo. Este
-              sitio no puede encenderlo, pero ofrece controles compatibles y lectura en voz alta.
-            </p>
-          </div>
         </section>
       )}
 
