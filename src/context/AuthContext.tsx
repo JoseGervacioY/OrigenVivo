@@ -2,11 +2,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import type { User, UserRole, VendorLocationType, VendorStatus } from '../types';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseService } from '../services/supabaseService';
+import { isStrongPassword } from '../lib/passwordPolicy';
 
 interface RegisterData {
   name: string;
   email: string;
   password: string;
+  captchaToken?: string;
   role: UserRole;
   phone: string;
   businessName?: string;
@@ -280,12 +282,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       !data.name.trim() ||
       !data.email.trim() ||
       !data.password.trim() ||
-      data.password.length < 6 ||
       !data.phone.trim()
     ) {
       return {
         success: false,
-        message: 'Nombre, correo, contraseña y teléfono son obligatorios. La contraseña debe tener al menos 6 caracteres.',
+        message: 'Nombre, correo, contraseña y teléfono son obligatorios.',
+      };
+    }
+
+    if (!isStrongPassword(data.password)) {
+      return {
+        success: false,
+        message: 'La contraseña debe tener al menos 10 caracteres, mayúscula, minúscula, número y símbolo.',
+      };
+    }
+
+    if (isSupabaseConfigured && !data.captchaToken) {
+      return {
+        success: false,
+        message: 'Completa la verificación CAPTCHA antes de registrarte.',
       };
     }
 
@@ -320,6 +335,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email: cleanEmail,
           password: data.password,
           options: {
+            captchaToken: data.captchaToken,
             data: {
               name: data.name.trim(),
               role: data.role,

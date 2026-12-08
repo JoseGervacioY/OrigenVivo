@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
 import RestablecerPassword from './pages/RestablecerPassword';
+import AccessibilityMenu from './components/AccessibilityMenu';
 
 export default function App() {
   const recoveryParams = new URLSearchParams(window.location.hash.slice(1));
@@ -17,11 +18,14 @@ export default function App() {
     <AuthProvider>
       <StoreProvider>
         <CartProvider>
-          {isPasswordRecovery ? (
-            <RestablecerPassword accessToken={recoveryParams.get('access_token')} />
-          ) : (
-            <RouterProvider router={router} />
-          )}
+          <>
+            {isPasswordRecovery ? (
+              <RestablecerPassword accessToken={recoveryParams.get('access_token')} />
+            ) : (
+              <RouterProvider router={router} />
+            )}
+            <AccessibilityMenu />
+          </>
         </CartProvider>
       </StoreProvider>
     </AuthProvider>

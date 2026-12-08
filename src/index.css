@@ -38,6 +38,95 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html[data-access-theme='dark'] body {
+  color-scheme: dark;
+  background-color: #111827;
+  color: #F9FAFB;
+}
+
+html[data-access-theme='dark'] body .bg-white,
+html[data-access-theme='dark'] body [class*='bg-[#FAF6F0]'],
+html[data-access-theme='dark'] body [class*='bg-[#F0E9DF]'],
+html[data-access-theme='dark'] body [class*='bg-[#E8DDD0]'] {
+  background-color: #1F2937 !important;
+}
+
+html[data-access-theme='dark'] body [class*='bg-[#2D1F12]'] {
+  background-color: #030712 !important;
+}
+
+html[data-access-theme='dark'] body [class*='text-[#2D1F12]'],
+html[data-access-theme='dark'] body [class*='text-[#4A3020]'],
+html[data-access-theme='dark'] body [class*='text-[#7A6050]'] {
+  color: #E5E7EB !important;
+}
+
+html[data-access-theme='dark'] body [class*='border-[#D8CCBC]'],
+html[data-access-theme='dark'] body [class*='border-[#E8DDD0]'],
+html[data-access-theme='dark'] body [class*='border-[#F0E9DF]'] {
+  border-color: #4B5563 !important;
+}
+
+html[data-access-theme='dark'] body input,
+html[data-access-theme='dark'] body textarea,
+html[data-access-theme='dark'] body select {
+  color-scheme: dark;
+  background-color: #1F2937;
+  color: #F9FAFB;
+}
+
+html[data-access-theme='dark'] body input::placeholder,
+html[data-access-theme='dark'] body textarea::placeholder {
+  color: #9CA3AF;
+}
+
+html[data-access-contrast='high'] body {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+
+html[data-access-contrast='high'] body * {
+  border-color: #FFFF00 !important;
+  box-shadow: none !important;
+}
+
+html[data-access-contrast='high'] body a,
+html[data-access-contrast='high'] body button {
+  color: #FFFF00 !important;
+  text-decoration: underline;
+}
+
+html[data-access-contrast='high'] body input,
+html[data-access-contrast='high'] body textarea,
+html[data-access-contrast='high'] body select {
+  background: #000 !important;
+  color: #fff !important;
+  border: 2px solid #FFFF00 !important;
+}
+
+html[data-access-contrast='high'] body [class*='bg-'] {
+  background-color: #000 !important;
+}
+
+html[data-access-contrast='high'] body [class*='text-'] {
+  color: #fff !important;
+}
+
+html[data-access-contrast='high'] body a,
+html[data-access-contrast='high'] body button,
+html[data-access-contrast='high'] body [role='button'] {
+  color: #FFFF00 !important;
+}
+
+html[data-access-reduce-motion='true'] *,
+html[data-access-reduce-motion='true'] *::before,
+html[data-access-reduce-motion='true'] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 h1, h2, h3 {
   font-family: 'Fraunces', Georgia, serif;
 }

@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Turnstile } from '@marsidev/react-turnstile';
+import type { TurnstileInstance } from '@marsidev/react-turnstile';
 import { useAuth } from '../context/AuthContext';
 import { AlertCircleIcon, LeafIcon, StoreIcon, UserIcon } from '../components/Icons';
 import PasswordField from '../components/PasswordField';
 import type { UserRole, VendorLocationType } from '../types';
 import MapLocationPicker from '../components/MapLocationPicker';
 import { geocodeAddress, type Coordinates } from '../lib/geoapify';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { isStrongPassword, PASSWORD_REQUIREMENTS } from '../lib/passwordPolicy';
+
+const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || '';
 
 export default function Registro() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
 
   const [role, setRole] = useState<UserRole>('cliente');
   const [name, setName] = useState('');
@@ -32,6 +39,8 @@ export default function Registro() {
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaError, setCaptchaError] = useState('');
 
   useEffect(() => {
     if (!profilePhoto) {
@@ -46,11 +55,25 @@ export default function Registro() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!isStrongPassword(password)) {
+      setError('La contraseña debe cumplir todos los requisitos que aparecen debajo del campo.');
+      return;
+    }
+
+    if (isSupabaseConfigured && !turnstileSiteKey) {
+      setError('Falta configurar la clave pública de Turnstile para habilitar el registro.');
+      return;
+    }
+
+    if (isSupabaseConfigured && !captchaToken) {
+      setError('Completa la verificación CAPTCHA antes de registrarte.');
+      return;
+    }
+
     if (
       !name.trim() ||
       !email.trim() ||
       !password.trim() ||
-      password.length < 6 ||
       !phone.trim() ||
       (role === 'vendedor' &&
         (!businessName.trim() ||
@@ -69,6 +92,7 @@ export default function Registro() {
 
     setLoading(true);
     setError('');
+    setCaptchaError('');
 
     try {
       const coordinates =
@@ -94,6 +118,7 @@ export default function Registro() {
         longitude: coordinates?.longitude,
         description: role === 'vendedor' ? description : undefined,
         profilePhoto: role === 'vendedor' ? profilePhoto || undefined : undefined,
+        captchaToken: isSupabaseConfigured ? captchaToken : undefined,
       });
 
       if (res.confirmationRequired) {
@@ -119,6 +144,10 @@ export default function Registro() {
       );
     } finally {
       setLoading(false);
+      if (captchaToken) {
+        setCaptchaToken('');
+        turnstileRef.current?.reset();
+      }
     }
   }
 
@@ -234,15 +263,33 @@ export default function Registro() {
                 className="w-full border border-[#D8CCBC] rounded-lg px-3.5 py-2.5 text-[#2D1F12] outline-none focus:ring-2 focus:ring-[#C45E1A]"
               />
             </div>
-            <PasswordField
-              label="Contraseña *"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={password}
-              onChange={setPassword}
-              placeholder="Al menos 6 caracteres"
-            />
+            <div>
+              <PasswordField
+                label="Contraseña *"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={password}
+                onChange={setPassword}
+                placeholder="Crea una contraseña segura"
+              />
+              <ul className="mt-2 space-y-1 text-xs" aria-live="polite">
+                {PASSWORD_REQUIREMENTS.map(requirement => {
+                  const met = requirement.test(password);
+                  return (
+                    <li
+                      key={requirement.id}
+                      className={met ? 'text-green-700' : 'text-[#7A6050]'}
+                    >
+                      <span aria-hidden="true" className="mr-1">
+                        {met ? '✓' : '•'}
+                      </span>
+                      {requirement.label}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
 
           {/* Campos específicos de vendedor */}
@@ -437,6 +484,41 @@ export default function Registro() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {isSupabaseConfigured && (
+            <div className="border-t border-[#F0E9DF] pt-4">
+              <p className="text-sm font-semibold text-[#4A3020] mb-2">
+                Verificación de seguridad *
+              </p>
+              {turnstileSiteKey ? (
+                <Turnstile
+                  ref={turnstileRef}
+                  siteKey={turnstileSiteKey}
+                  onSuccess={token => {
+                    setCaptchaToken(token);
+                    setCaptchaError('');
+                  }}
+                  onExpire={() => {
+                    setCaptchaToken('');
+                    setCaptchaError('La verificación expiró. Complétala de nuevo.');
+                  }}
+                  onError={() => {
+                    setCaptchaToken('');
+                    setCaptchaError('No se pudo cargar Turnstile. Revisa tu conexión e inténtalo de nuevo.');
+                  }}
+                />
+              ) : (
+                <p role="alert" className="text-sm text-red-700">
+                  CAPTCHA no configurado. Agrega VITE_TURNSTILE_SITE_KEY en las variables de entorno.
+                </p>
+              )}
+              {captchaError && (
+                <p role="alert" className="text-sm text-red-700 mt-2">
+                  {captchaError}
+                </p>
+              )}
             </div>
           )}
 
